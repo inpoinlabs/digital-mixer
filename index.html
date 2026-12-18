@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inpoin Labs • Digital Mixer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090c10;color:#edf2f6;font:14px Arial,sans-serif;font-variant-numeric:tabular-nums;--a:#38e5d2;accent-color:var(--a);color-scheme:dark}
+header,nav,footer,.row{display:flex;align-items:center;gap:8px}
+header,nav,footer{padding:0 16px;background:#191e24;border-bottom:1px solid #363b43;overflow:auto;white-space:nowrap}
+header{height:60px}strong{font-size:19px;letter-spacing:1px;margin-right:3vw}em{color:var(--a);font-style:normal}svg{vertical-align:middle}
+button,input,select{font:inherit;color:inherit}button,select,input[type=text]{padding:9px 13px;cursor:pointer;border:1px solid #434b55;border-radius:5px;background:linear-gradient(#323943,#232931);font-weight:bold;white-space:nowrap}
+button:hover{border-color:#a5b2ba}button:active{transform:translateY(1px)}.on{background:var(--a);color:#081616;border-color:var(--a)}.mute.on{background:#f24b54;color:white;border-color:#ff7575}.solo.on{background:#ffd34d;border-color:#ffd34d}
+header button{background:none;border-color:transparent;color:#c5ccd4}header .active{color:var(--a);border-radius:0;border-bottom:3px solid;height:100%}
+#power{margin-left:auto;border-color:#46535c}nav{height:54px;background:#101419}nav small{margin-left:auto}
+main{height:calc(100dvh - 148px);min-height:520px;display:flex;gap:7px;padding:8px}
+#bank{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:repeat(8,minmax(110px,1fr));gap:5px;overflow:auto;flex:1;scroll-snap-type:x proximity}
+article,aside{background:linear-gradient(110deg,#222830,#171c22);border:1px solid #353d46;border-radius:7px;display:flex;flex-direction:column;align-items:stretch;padding:8px;gap:9px;min-width:0;scroll-snap-align:start}
+article:hover{border-color:#556571}article button{padding:8px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.name{font-size:15px;letter-spacing:1px;background:transparent;border:none;border-bottom:2px solid #627384;border-radius:0}
+.src{color:#b9c6d0;background:#151a20;border:1px dashed #48535d}
+canvas{width:100%;display:block;background-color:#0f1419;background-image:linear-gradient(#273138 1px,transparent 1px),linear-gradient(90deg,#273138 1px,transparent 1px);background-size:12.5% 25%;height:clamp(42px,8vh,96px);cursor:pointer}
+.row>*{flex:1;min-width:0}.pan{font-size:11px;align-self:center;color:#adb8c2;text-align:center}.pan input{display:block;width:85px;margin:4px auto}
+.rail{position:relative;flex:1;display:flex;justify-content:center;gap:7%;margin:8px 0;min-height:124px}
+.scale{width:27px;position:relative;color:#abb5bf;font-size:11px;margin:17px 0}.scale span{position:absolute;right:0;transform:translateY(50%)}.scale span:after{content:" –"}.zero{color:var(--a)}
+.fader{appearance:none;writing-mode:vertical-lr;direction:rtl;width:37px;height:100%;margin:0;cursor:ns-resize;touch-action:none;background:linear-gradient(90deg,#050709,#0c1014) center/8px 100% no-repeat}
+.fader::-webkit-slider-thumb{appearance:none;width:37px;height:34px;border-radius:4px;background:linear-gradient(#eee,#84909b 18%,#bac4cc 46%,#14181c 47% 53%,#e9edf0 54%,#7d858e 84%,#d5dce1);box-shadow:0 4px 8px #000b;border:1px solid #0e1014}
+.fader::-moz-range-thumb{width:36px;height:34px;background:linear-gradient(#eee,#939da7 47%,black 48% 52%,#eee 53%,#878f98)}
+.led{width:10px;margin:6px 0;background:#080b10;position:relative;mask:repeating-linear-gradient(0deg,#000 0 5px,transparent 5px 7px)}
+.led i{position:absolute;inset:0;background:linear-gradient(#fc4d54 0 4%,gold 8% 17%,#75ef58 26%,#16c884);clip-path:inset(100% 0 0)}
+output{text-align:center;font:bold 15px monospace;color:#dfebf5;background:#10151a;padding:9px;border-radius:4px}
+aside{width:90px;justify-content:center;gap:12px}aside button{padding:15px 0;font-size:12px}#master{width:14%;min-width:130px;border-top:3px solid var(--a);text-align:center;padding-top:18px}#master .rail{margin:20px 0}#master .led{width:14px}
+footer{height:34px;font-size:12px;color:#b4bec8}small{color:#aebac6}dialog{background:#1c222a;border:1px solid #4c5866;border-radius:12px;width:min(510px,96vw);padding:20px}dialog::backdrop{background:#030609bb}dialog canvas{height:150px}dialog .row{margin:12px 0;flex-wrap:wrap}dialog input[type=range]{flex:3}dialog audio{width:100%}h2{margin:4px 0 18px;font-size:20px}p{color:#c5d1da;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:760px){header,nav,footer{padding:0 6px;gap:4px}strong{font-size:14px;margin:0}header button,nav button,select{padding:9px 6px;font-size:12px}header{height:50px}nav{height:46px}nav small,aside,header .active{display:none}main{height:calc(100dvh - 130px);padding:4px;gap:4px}#master{width:101px;min-width:101px;padding:5px}#master .rail{gap:2px}#master .led{width:8px}#bank{grid-template-columns:repeat(8,minmax(109px,1fr))}#power{order:-1}article{padding:5px}footer{font-size:11px}}
+</style>
+<header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
+<button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
+<nav><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button onclick="playAll()">▶︎ Play</button><button onclick="pauseAll()">II Pause</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
+<main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
+<footer><em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
+<dialog id="panel"><button style="float:right" onclick="panel.close()">✕</button><section id="body"></section></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), list=(n,f)=>Array.from({length:n},(_,i)=>f(i)), labels=['MAIN LR',...list(6,i=>'AUX '+(i+1))];
+let bus=0,start=0,ctx,delay,feedback,wet,an,outs,meters=[],channels=[],frame;
+const blank=()=>({name:'',vol:Array(7).fill(-61),pan:0,mute:false,solo:false,trim:0,eq:[80,400,2500,10000].map(f=>[f,0,1]),send:0,comp:0});
+const fresh=()=>({ch:list(16,blank),main:list(7,()=>({vol:-61,mute:false})),time:320,repeat:25,ret:25});
+let state=fresh();
+const title=i=>'CH '+String(i+1).padStart(2,'0'), nameOf=i=>state.ch[i].name||title(i);
+const db=x=>x<=-61?0:10**(x/20), fmt=x=>x<=-61?'−∞ dB':x.toFixed(1)+' dB';
+function meter(){let a=ctx.createAnalyser();a.fftSize=1024;a.data=new Float32Array(1024);return a}
+function init(){
+ if(ctx)return;
+ ctx=new AudioContext({latencyHint:'interactive'});
+ const sum=ctx.createGain();sum.channelCountMode='explicit';sum.channelCount=2;
+ delay=ctx.createDelay(2);feedback=ctx.createGain();wet=ctx.createGain();
+ delay.connect(feedback).connect(delay);delay.connect(wet).connect(sum);
+ channels=list(16,i=>{
+ let input=ctx.createGain(),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
+ let comp=ctx.createDynamicsCompressor(),pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=ctx.createGain();
+ last.connect(comp).connect(pan);pan.connect(a);pan.connect(gain).connect(sum);gain.connect(send).connect(delay);
+ return {input,eq,comp,pan,a,gain,send};
+ });
+ let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
+ an=ctx.createAnalyser();an.fftSize=4096;
+ sum.connect(outs).connect(an).connect(ctx.destination);
+ let split=ctx.createChannelSplitter(2);outs.connect(split);meters=list(2,i=>{let a=meter();split.connect(a,i);return a});
+ ctx.onstatechange=statusUI;sync();statusUI();tick();
+}
+function statusUI(){
+ let on=ctx?.state==='running';$('power').textContent=on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
+ if(ctx)$('rate').textContent=ctx.sampleRate/1000+' kHz • STEREO';
+}
+async function enable(){init();await ctx.resume();statusUI()}
+async function togglePower(){if(ctx?.state==='running'){pauseAll();await ctx.suspend()}else await enable()}
+function param(p,v){p.setTargetAtTime(v,ctx.currentTime,.009)}
+function sync(){
+ if(!ctx)return;
+ let solo=state.ch.some(c=>c.solo);
+ channels.forEach((n,i)=>{
+ let c=state.ch[i];param(n.input.gain,db(c.trim));param(n.pan.pan,c.pan/100);
+ n.eq.forEach((e,k)=>{let [f,g,q]=c.eq[k];param(e.frequency,f);param(e.gain,g);param(e.Q,q)});
+ param(n.comp.threshold,c.comp);param(n.comp.ratio,c.comp<0?4:1);
+ param(n.gain.gain,c.mute||solo&&!c.solo?0:db(c.vol[bus]));param(n.send.gain,bus?0:c.send/100)
+ });
+ param(delay.delayTime,state.time/1000);param(feedback.gain,state.repeat/100);param(wet.gain,bus?0:state.ret/100);
+ let m=state.main[bus];param(outs.gain,m.mute?0:db(m.vol))
+}
+function led(a,id){
+ let el=$(id);if(!el)return;a.getFloatTimeDomainData(a.data);let p=0;
+ if(ctx.state==='running')for(let x of a.data)p=Math.max(p,Math.abs(x));
+ let v=Math.min(100,Math.max(0,100+20*Math.log10(p)/.6));a.level=Math.max(v,(a.level||0)-4);
+ el.style.clipPath='inset('+(100-a.level)+'% 0 0)';
+}
+function tick(){for(let i=start;i<start+8;i++)led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i));setTimeout(tick,40)}
+const lamp=id=>'<div class="led"><i id="'+id+'"></i></div>';
+function rail(i,v){
+ return '<div class="rail"><div class="scale">'+[6,0,-6,-12,-18,-24,-36,-48,-60].map(x=>'<span class="'+(x?'':'zero')+'" style="bottom:'+((x+61)/67*100)+'%">'+x+'</span>').join('')+'</div><input aria-label="'+(i<0?'Master':title(i))+' volume" class="fader" type="range" min="-61" max="6" step=".1" value="'+v+'" oninput="level('+i+',+this.value)">'+(i<0?lamp('m0')+lamp('m1'):lamp('l'+i))+'</div><output id="v'+i+'">'+fmt(v)+'</output>'
+}
+function level(i,v){if(i<0)state.main[bus].vol=v;else state.ch[i].vol[bus]=v;$('v'+i).textContent=fmt(v);sync()}
+function flip(i,k,b){let c=i<0?state.main[bus]:state.ch[i];c[k]=!c[k];b.classList.toggle('on',c[k]);sync()}
+function button(i,k,on){return `<button class="${k} ${on?'on':''}" onclick="flip(${i},'${k}',this)">${k.toUpperCase()}</button>`}
+function draw(i,canvas){
+ let g=canvas.getContext('2d'),w=canvas.width=600,h=canvas.height=230;g.strokeStyle='#38e5d2';g.lineWidth=5;g.beginPath();
+ let freq=Float32Array.from({length:w},(_,j)=>20*1000**(j/w)),line=new Float32Array(w);
+ if(ctx)for(let e of channels[i].eq){let mag=new Float32Array(w);e.getFrequencyResponse(freq,mag,new Float32Array(w));mag.forEach((v,k)=>line[k]+=20*Math.log10(v))}
+ line.forEach((y,x)=>g.lineTo(x,h/2-y*h/36));g.stroke()
+}
+function page(n){start=n;$('bank').scrollLeft=0;render()}
+function setBus(n){bus=n;sync();render()}
+function render(){
+ $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(bus?' • Monitor':'');
+ $('first').className=start?'':'on';$('second').className=start?'on':'';
+ $('buses').innerHTML=labels.map((l,k)=>`<button class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
+ $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${title(i)} · EQ</button></article>`}).join('');
+ for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);draw(i,$('eq'+i))}
+ let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
+}
+function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
+function show(t,html){cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
+function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>MAIN LR dan enam AUX adalah mix virtual. Memilih bus akan mengganti audio yang terdengar pada satu output stereo. Solo dan mute berlaku untuk semua bus.</p>')}
+function clearInput(i){
+ let n=channels[i];if(!n)return;n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
+ if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
+ n.node=n.audio=n.stream=null;render()
+}
+function source(i){
+ show(title(i)+' • Input',`<p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div><p>Gunakan headphone sebelum mengaktifkan mikrofon.</p><div class="row"><button onclick="mic(${i},this)">Aktifkan mic</button><button onclick="clearInput(${i});panel.close()">Lepas input</button></div>`);
+ let n=channels[i];if(n?.audio){$('fileName').textContent=n.file;$('player').append(n.audio)}
+}
+async function loadFile(i,file){
+ if(!file)return;await enable();clearInput(i);let n=channels[i];n.audio=new Audio(URL.createObjectURL(file));n.file=file.name;n.audio.controls=true;n.audio.onerror=()=>alert('Format audio tidak didukung.');
+ n.node=ctx.createMediaElementSource(n.audio);n.node.connect(n.input);render();$('panel').close()
+}
+async function mic(i,b){
+ b.disabled=true;
+ try{await enable();let s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
+ clearInput(i);let n=channels[i];n.stream=s;n.node=ctx.createMediaStreamSource(s);n.node.connect(n.input);render();$('panel').close()
+ }catch(e){alert('Mikrofon tidak tersedia. Periksa izin audio dan HTTPS.');b.disabled=false}
+}
+async function playAll(){await enable();for(let n of channels)if(n.audio)n.audio.play().catch(()=>alert('File gagal diputar'))}
+function pauseAll(){channels.forEach(n=>n.audio?.pause())}
+function routing(){show('Routing • Stereo',list(16,i=>`<div class="row"><b>${title(i)}</b><button onclick="source(${i})">${channels[i]?.stream?'Mic':channels[i]?.audio?'File':'+ Input'}</button><button onclick="edit(${i})">Edit</button></div>`).join(''))}
+function slider(label,min,max,v,fn,step=1){
+ let row=document.createElement('label');row.className='row';row.innerHTML=`<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><output>${v}</output>`;
+ row.children[1].oninput=e=>{row.lastChild.textContent=e.target.value;fn(+e.target.value);sync()};$('body').append(row)
+}
+function edit(i){
+ init();let c=state.ch[i];show(title(i)+' • Channel','<div class="row"><input type="text" maxlength="18" id="label" placeholder="Nama channel"><button onclick="source('+i+')">Input</button></div><canvas id="large"></canvas>');
+ $('label').value=c.name;$('label').oninput=e=>{c.name=e.target.value.trim();render()};
+ slider('Gain dB',-24,18,c.trim,v=>c.trim=v);slider('Comp dB',-60,0,c.comp,v=>c.comp=v);
+ slider('Echo %',0,100,c.send,v=>c.send=v);
+ c.eq.forEach((band,k)=>{let t=document.createElement('em');t.textContent='PEQ '+(k+1);$('body').append(t);
+ ['Hz','dB','Q'].forEach((l,j)=>slider(l,[20,-15,.2][j],[20000,15,12][j],band[j],v=>band[j]=v,[1,.5,.1][j]))});
+ function refresh(){if(!$('large')||!$('panel').open)return;draw(i,$('large'));if($('eq'+i))draw(i,$('eq'+i));frame=requestAnimationFrame(refresh)}refresh()
+}
+function fx(){show('FX • Stereo echo','<p>Atur Echo % di tiap channel untuk mengirim sinyal MAIN LR.</p>');slider('Time ms',40,1200,state.time,v=>state.time=v);slider('Feedback %',0,80,state.repeat,v=>state.repeat=v);slider('Return %',0,100,state.ret,v=>state.ret=v)}
+function spectrum(){init();show('Analyzer • '+labels[bus],'<canvas id="fft"></canvas><div class="row">20 Hz<span></span>200 Hz<span></span>2 kHz<span></span>20 kHz</div><p>Output stereo setelah fader master · −90 hingga 0 dBFS</p>');
+ let c=$('fft'),g=c.getContext('2d'),data=new Float32Array(an.frequencyBinCount);c.width=800;c.height=300;
+ function paint(){if(!$('panel').open||!c.isConnected)return;an.getFloatFrequencyData(data);g.clearRect(0,0,800,300);g.fillStyle='#38e5d2';
+ for(let x=0;x<800;x+=4){let y=Math.max(0,90+data[Math.round(20*1000**(x/800)*an.fftSize/ctx.sampleRate)])*300/90;g.fillRect(x,300,3,-y)}frame=requestAnimationFrame(paint)}paint()}
+function scenes(){show('Scenes','<p>Simpan pengaturan di browser ini. File dan mikrofon tidak ikut disimpan.</p>');
+ for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
+ row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
+ row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();state=JSON.parse(localStorage.getItem(key));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();start=0;setBus(0);$('panel').close()}};$('body').append(b)}
+$('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
+</script></html>
