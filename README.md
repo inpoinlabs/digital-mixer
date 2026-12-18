@@ -3,14 +3,22 @@
 Developed by [Muhammad Dimas Saputro](https://www.facebook.com/mdimas.aresuki)  
 Inpoin Labs - Ngawi, Indonesia
 
-Mixer 16 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di browser modern. Gunakan HTTPS atau localhost untuk input mikrofon.
+Mixer 32 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di browser modern. Gunakan HTTPS atau localhost untuk input mikrofon.
 
 ## Mulai
 
 1. Pilih **+ Input** di CH 01 dan buka file audio. Gunakan headphone bila memilih mikrofon untuk menghindari feedback.
 2. Tekan **Play**. Naikkan fader CH 01 dan MASTER perlahan dari −∞ dB.
 3. Klik nama channel untuk mengganti label, mengatur gain, EQ parametrik empat band, dan kiriman echo.
-4. Gunakan CH 09–16 untuk bank kedua. Geser area channel pada layar kecil.
+4. Pilih bank CH 01–08, CH 09–16, CH 17–24 atau CH 25–32. Geser area channel pada layar kecil.
+
+## Tema dan Master L/R
+
+Prism Light adalah tema awal. Klik **Dark** di bagian atas untuk beralih ke Aurora Neon dan **Light** untuk kembali. Browser menyimpan pilihan tema di perangkat ini.
+
+Setiap bus punya dua fader master. Dengan **LINK ON**, salah satu fader menggerakkan keduanya. Pilih **LINK OFF** untuk mengatur kiri dan kanan secara terpisah. Saat ditautkan kembali, keduanya mengikuti nilai yang lebih rendah. Pasang ke dua port untuk mendengar kanal L dan R secara terpisah. Direct Out tetap melewati master.
+
+Mixer memuat setelan dan scene 16 channel lama ke CH 01–16 dengan master tertaut. CH 17–32 dimulai pada −∞. Jumlah input fisik mengikuti perangkat dan dukungan browser.
 
 ## Panel mixer
 
@@ -61,5 +69,5 @@ Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur 
 - Input → Gain → Filter dan delay → EQ → Dynamics → PAN → meter channel. Setiap bus memiliki fader kiriman dan master sendiri. Mute channel, EQ dan PAN berlaku di semua bus.
 - **Direct Out** menggantikan tujuan MAIN dan mengikuti fader channel pada MAIN, tanpa master atau echo. Off di kolom OUTPUT hanya memutus MAIN dan Direct Out. Kiriman AUX tetap independen. Gunakan Mute semua untuk membisukan seluruh output.
 - OUT tunggal merata-ratakan sinyal kiri dan kanan sesudah PAN. Pasangan OUT mempertahankan stereo. Sinyal dengan tujuan sama dijumlahkan, jadi sisakan headroom.
-- Satu input multichannel bersama dan satu perangkat output aktif. Hingga 16 strip dan hingga 32 jalur perangkat sesuai laporan browser. Hanya port yang tersedia lewat Web Audio dan MediaDevices yang bisa dipilih. Jika hanya 2 OUT terlihat, tidak ada jalur 3–8 independen di konfigurasi itu. Nomor port dan urutan fisik perlu diverifikasi dengan perangkat asli.
+- Satu input multichannel bersama dan satu perangkat output aktif. Hingga 32 strip dan hingga 32 jalur perangkat sesuai laporan browser. Hanya port yang tersedia lewat Web Audio dan MediaDevices yang bisa dipilih. Jika hanya 2 OUT terlihat, tidak ada jalur 3–8 independen di konfigurasi itu. Nomor port dan urutan fisik perlu diverifikasi dengan perangkat asli.
 - Scenes menyimpan parameter lokal termasuk tujuan CUE dan matrix, tanpa file atau izin mikrofon. Audio diproses di perangkat. Latensi bergantung pada sistem dan browser.
