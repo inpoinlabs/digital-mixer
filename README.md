@@ -6,8 +6,22 @@ Mixer 16 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di
 
 1. Pilih **+ Input** di CH 01 dan buka file audio. Gunakan headphone bila memilih mikrofon untuk menghindari feedback.
 2. Tekan **Play**. Naikkan fader CH 01 dan MASTER perlahan dari −∞ dB.
-3. Klik nama channel untuk mengganti label, mengatur gain, kompresor 4:1, EQ parametrik empat band, dan kiriman echo.
+3. Klik nama channel untuk mengganti label, mengatur gain, EQ parametrik empat band, dan kiriman echo.
 4. Gunakan CH 09–16 untuk bank kedua. Geser area channel pada layar kecil.
+
+## Panel mixer
+
+- **Channel** mengatur trim, polaritas, delay, HPF/LPF Butterworth 6–48 dB/oct, stereo link, preset dan salin/tempel parameter. Tekan nama strip untuk membuka EQ.
+- **Dynamics** menyediakan gate dengan hold dan range, HPF sidechain, de-esser, kompresor, kurva dan meter reduksi gain.
+- **Output** memproses MAIN dan enam AUX secara independen. Ada crossover, PEQ 8 band, GEQ 31 band, polaritas, delay hingga 1 detik, dynamics dan limiter Peak/RMS. Peak mengukur sampel. Uji threshold dengan gain rendah. Auto-notch eksperimental dapat salah mengenali nada musik yang panjang sebagai feedback.
+- **Groups** menyediakan 4 DCA, 4 mute group, 2 subgroup, 2 matrix, send AUX pre/post, custom layer dan talkback. Pilih port USB kosong untuk CUE agar PFL/AFL hanya terdengar di headphone. Tanpa CUE, SOLO setelah konfirmasi memengaruhi mix utama dan AUX.
+- **FX** memiliki 4 slot dengan send per channel dan return ke MAIN. Tersedia Hall, Plate, Room, Stereo Delay, Ping Pong, Chorus, Flanger, Phaser, Pitch Shifter, Exciter dan Subharmonic.
+- **Meters** dan **Analyzer** menampilkan level, reduksi gain, spektrum, spektrogram, fase dan perkiraan LUFS momentary. Untuk pengukuran terkalibrasi, verifikasi dengan meter referensi.
+- **Scenes** menyediakan 4 slot lokal, ekspor/impor JSON dan undo/redo parameter. Sesudah impor, periksa tujuan output dan level sebelum membuka suara.
+- **Studio** menyediakan generator sine, pink/white noise, layar penuh, pengunci kontrol, MIDI Learn untuk fader (CC) dan status mesin audio.
+- **Recorder** merekam input dan/atau MAIN sebagai WAV stereo PCM 16 bit dengan awal yang sama. Batas data 128 MiB per sesi atau 120 detik, mana yang tercapai dahulu. Unduh tiap WAV sebelum memuat ulang atau merekam lagi. Virtual soundcheck memutar trek input dari sesi terakhir.
+
+Gunakan versi HTTPS dan periksa **Studio → AudioWorklet OK**. Setelah cache offline aktif, antarmuka bisa dibuka tanpa jaringan di profil yang sama. Izin perangkat dan ketersediaan input/output, MIDI dan instalasi PWA bergantung pada browser dan sistem operasi. Phantom power +48 V diatur pada perangkat audio. Uji pemetaan, latensi dan stabilitas dengan perangkat sebenarnya sebelum penggunaan live.
 
 ## Simpan otomatis
 
@@ -39,8 +53,8 @@ Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur 
 ### Alur dan batasan
 
 - **Stereo** memantau satu bus terpilih. **USB I/O** mengirim semua bus yang dipetakan sekaligus. Berpindah bus hanya mengubah fader, meter master dan analyzer yang ditampilkan.
-- Input → Gain → PEQ → Compressor → PAN → meter channel. Setiap bus memiliki fader kiriman dan master sendiri. Solo, mute channel, EQ dan PAN berlaku di semua bus.
+- Input → Gain → Filter dan delay → EQ → Dynamics → PAN → meter channel. Setiap bus memiliki fader kiriman dan master sendiri. Mute channel, EQ dan PAN berlaku di semua bus.
 - **Direct Out** menggantikan tujuan MAIN dan mengikuti fader channel pada MAIN, tanpa master atau echo. Off di kolom OUTPUT hanya memutus MAIN dan Direct Out. Kiriman AUX tetap independen. Gunakan Mute semua untuk membisukan seluruh output.
 - OUT tunggal merata-ratakan sinyal kiri dan kanan sesudah PAN. Pasangan OUT mempertahankan stereo. Sinyal dengan tujuan sama dijumlahkan, jadi sisakan headroom.
 - Satu input multichannel bersama dan satu perangkat output aktif. Hingga 16 strip dan hingga 32 jalur perangkat sesuai laporan browser. Hanya port yang tersedia lewat Web Audio dan MediaDevices yang bisa dipilih. Jika hanya 2 OUT terlihat, tidak ada jalur 3–8 independen di konfigurasi itu. Nomor port dan urutan fisik perlu diverifikasi dengan perangkat asli.
-- Scenes menyimpan parameter lokal tanpa pemetaan hardware, file atau izin mikrofon. Audio diproses di perangkat. Latensi bergantung pada sistem dan browser.
+- Scenes menyimpan parameter lokal termasuk tujuan CUE dan matrix, tanpa file atau izin mikrofon. Audio diproses di perangkat. Latensi bergantung pada sistem dan browser.
