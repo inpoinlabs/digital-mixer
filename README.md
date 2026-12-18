@@ -105,3 +105,20 @@ Mode RAM dibatasi 128 MiB atau 120 detik, mana yang tercapai dahulu. Virtual sou
 - Input live semua channel dibisukan selama playback, termasuk saat jeda. Tutup panel untuk mengatur EQ, dinamika, fader, dan routing. Pengaturan mix saat ini tetap berlaku. Gunakan rekaman **Pre-EQ** agar pemrosesan EQ dan fader tidak diterapkan dua kali.
 - Klik **Soundcheck** untuk jeda, melanjutkan, menggeser posisi, mengulang dari awal atau **Stop • Kembali live**. Input live kembali saat Stop, akhir rekaman, atau jika pembacaan gagal. Periksa level sebelum kembali live.
 - Browser membaca WAV bertahap. Jaga SSD tetap terhubung dan jangan ubah file ketika diputar. Gunakan satu sesi berisi WAV stereo keluaran mixer dengan sample rate dan durasi yang sama. Jika segmen hilang atau bertumpang tindih, periksa isi folder dan jalankan pemulihan rekaman bila tersedia.
+
+## Studio → Audio • Performance
+
+Pengaturan performa disimpan di browser. Saat pertama dipakai Low Latency, Performance Mode, Auto DSP Bypass, Adaptive Buffer dan GPU Analyzer aktif. Screen Wake Lock bersifat opsional.
+
+- **Low Latency** meminta mode interaktif dan target input 5 ms pada perangkat yang mendukungnya. Mematikan opsi ini memilih mode balanced dengan target input 25 ms. Setelah mengganti mode, selesaikan rekaman, simpan take RAM dan muat ulang halaman. Browser, sistem operasi dan driver menentukan latensi aktual.
+- **Performance Mode** mengurangi frekuensi tampilan meter, FFT dan grafik. Meter di belakang dialog dihentikan sementara. Pemrosesan audio tetap berjalan. Matikan untuk resolusi spektrum rendah yang lebih rinci.
+- **Auto DSP Bypass** melewati EQ channel yang datar, band PEQ output 0 dB dan efek yang tidak terdengar. Limiter aktif tetap bekerja. Meter peak dan limiter stereo Peak tanpa dinamika lain menggunakan WebAssembly bila tersedia, dengan jalur JavaScript sebagai cadangan.
+- **Adaptive Buffer** mengatur jumlah audio yang dibaca lebih awal dari SSD saat Virtual Soundcheck. Besarnya menyesuaikan waktu baca dan jumlah channel. Input mikrofon live tidak melewati buffer SSD. Jika pembacaan terlambat, mixer mencoba menjadwalkan ulang dua kali. Jika tetap gagal, soundcheck berhenti dan input live kembali.
+- **GPU Analyzer** menggunakan WebGL 2 untuk batang RTA pada Analyzer dan Output. Canvas 2D tersedia sebagai cadangan. Akselerasi fisik bergantung pada browser dan driver grafis.
+- **Screen Wake Lock** meminta layar tetap menyala saat audio aktif dan halaman terlihat. Perangkat bisa menolak atau mencabut izin. Periksa status layar di Studio.
+
+### Membaca indikator
+
+CPU UI memperkirakan porsi waktu untuk kontrol, sinkronisasi parameter dan pembaruan tampilan yang diukur. DSP Worklet memperkirakan porsi waktu audio yang digunakan callback mixer dari jam lokal. Keduanya tidak mencakup seluruh CPU komputer, node audio bawaan, atau beban driver. Dropout audio menghitung kejadian underrun yang dilaporkan browser. Putus SSD menghitung keterlambatan jadwal soundcheck. Tanda — berarti statistik tidak tersedia. Reset counter memulai hitungan lokal baru.
+
+Base latency dan Output latency hanya menggambarkan sisi keluaran. Untuk mengukur jalur pulang-pergi, putar musik melalui OUT 1 dan kembalikan ke channel input khusus melalui loopback perangkat. Matikan direct monitoring, aktifkan Mute di channel return dan pastikan Solo mati. Di Studio buka **Ukur latency pulang-pergi**, pilih channel itu lalu klik **Ukur loopback**. Mixer mencocokkan sinyal tanpa mengirim nada tambahan. Pengukuran memerlukan sinyal yang cukup bervariasi dan hanya mencari jeda hingga 500 ms. Sinyal hening atau periodik dapat ditolak. Uji dengan perangkat dan jumlah channel sebenarnya sebelum acara.

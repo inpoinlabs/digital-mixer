@@ -500,6 +500,14 @@ nav .quick button{padding:0}
 .checkMap{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:5px}
 .checkMap span{padding:8px;background:#0a213a;color:#67ecdd;border-radius:5px;text-align:center;font:13px monospace}
 #pro .block:has(.checkMap) h3,#pro p{overflow-wrap:anywhere}
+#pro .perfCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0}
+#panel #pro .perfCards div{background:#07172e;border:1px solid #244068;padding:10px;border-radius:8px;position:relative}
+#panel #pro .perfCards small{display:block;color:#c4d9f9!important;font:12px system-ui}
+#panel #pro .perfCards strong{display:block;color:#51e8d3;font:bold 17px monospace;padding:5px 0}
+.perfCards meter{position:absolute;bottom:4px;left:10px;width:calc(100% - 20px);height:7px}
+#pro details summary{cursor:pointer;padding:8px 0;font-weight:bold}
+@media(max-width:820px){#pro .perfCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#pro .block:has(.perfCards) output{width:auto;min-width:0;max-width:100%;white-space:normal;padding:8px}
 </style>
 <header><div class="brand"><svg width="42" height="38" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1></div></div>
 <svg class="aurora" viewBox="0 0 700 88" preserveAspectRatio="none" aria-hidden="true"><defs>
@@ -539,7 +547,7 @@ const db=x=>x<=-61?0:10**(x/20), fmt=x=>x<=-61?'−∞ dB':x.toFixed(1)+' dB';
 function meter(){let a=ctx.createAnalyser();a.fftSize=1024;a.data=new Float32Array(1024);return a}
 function init(){
  if(ctx)return;
- ctx=new AudioContext({latencyHint:'interactive'});
+ runtime.low=perfOpts.low;ctx=new AudioContext({latencyHint:runtime.low?'interactive':'balanced'});
  mixes=list(7,()=>{
    const sum=ctx.createGain(),master=ctx.createGain();
    sum.channelCountMode='explicit';sum.channelCount=2;return outputChain(sum,master)
@@ -550,19 +558,19 @@ function init(){
  channels=list(32,i=>{
  const live=ctx.createGain();let input=live.connect(ctx.createGain()),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
  let comp=ctx.createDynamicsCompressor(),pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=ctx.createGain();
- const chain=inputChain(input,eq[0],last,pan);pan.connect(a);pan.connect(gain);gain.gain.value=0;
+ const postEQ=last.connect(ctx.createGain()),chain=inputChain(input,eq[0],postEQ,pan);pan.connect(a);pan.connect(gain);gain.gain.value=0;
  let feeds=mixes.map(({sum},k)=>{
    let f=ctx.createGain();f.gain.value=0;
    (k?pan:gain).connect(f).connect(sum);return f
  });
  feeds[0].connect(send).connect(delay);
- return {...chain,live,input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(last)};
+ return {...chain,postEQ,eqOff:false,live,input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(postEQ)};
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
  outs.gain.value=1;outs.connect(an);initPro();wire(false);
  let split=ctx.createChannelSplitter(2);outs.connect(split);meters=list(2,i=>{let a=meter();split.connect(a,i);return a});
- ctx.onstatechange=statusUI;
+ ctx.onstatechange=statusUI;ctx.addEventListener('statechange',updateWake);updateWake();
  ctx.addEventListener('sinkchange',()=>{
    if(!busy&&!restoring&&fixed&&(ctx.sinkId!==links.out||capacity()!==countOut)){silence(true);messageIO('Output sistem berubah. Terapkan ulang perangkat.')}
  });
@@ -670,13 +678,25 @@ async function reconnectIO(){
 }
 
 const targets=new WeakMap();function param(p,v){if(targets.get(p)===v)return;targets.set(p,v);p.setTargetAtTime(v,ctx.currentTime,.009)}
-function sync(){
+function sync(){return counted(syncAudio)}
+function channelBypass(n,cfg){
+ const off=perfOpts.bypass&&cfg.every(b=>b[1]===0);
+ if(off===n.eqOff)return;
+ const out=n.filters.time;
+ if(off){
+  out.disconnect(n.eq[0]);n.eq[3].disconnect(n.postEQ);out.connect(n.postEQ)
+ }else{
+  out.disconnect(n.postEQ);out.connect(n.eq[0]);n.eq[3].connect(n.postEQ)
+ }
+ n.eqOff=off
+}
+function syncAudio(){
  changed();
  if(!ctx)return;
  let solo=state.ch.some(c=>c.solo);if(solo&&P().cue!=='off'&&!cueAvailable())solo=false;
  channels.forEach((n,i)=>{
  let c=state.ch[i];param(n.input.gain,db(c.trim));param(n.pan.pan,c.pan/100);
- const cfg=filterSettings(c);n.eq.forEach((e,k)=>{let [f,g,q,type='peaking']=cfg[k];if(e.type!==type)e.type=type;param(e.frequency,f);param(e.gain,g);param(e.Q,q)});
+ const cfg=filterSettings(c);channelBypass(n,cfg);n.eq.forEach((e,k)=>{let [f,g,q,type='peaking']=cfg[k];if(e.type!==type)e.type=type;param(e.frequency,f);param(e.gain,g);param(e.Q,q)});
  channelSync(n,c,i,solo);
  param(n.send.gain,c.send/100)
  });
@@ -685,7 +705,7 @@ function sync(){
 }
 function led(a,id){
  let el=$(id);if(!el)return;a.getFloatTimeDomainData(a.data);let p=0;
- if(ctx.state==='running')for(let x of a.data)p=Math.max(p,Math.abs(x));
+ if(ctx.state==='running'){if(peakMeter)p=peakMeter(a.data);else for(let x of a.data)p=Math.max(p,Math.abs(x))}
  let v=Math.min(100,Math.max(0,100+20*Math.log10(p)/.6));a.level=Math.max(v,(a.level||0)-4);
  const n=Math.ceil(a.level*.24);
  if(el.lit!==n){el.style.clipPath='inset('+(100-n*100/24)+'% 0 0)';el.lit=n}
@@ -772,7 +792,201 @@ function setupPan(i){
  })
 }
 
-function tick(){refreshSpectra();for(const i of visibleInputs())led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i));setTimeout(tick,40)}
+// WebAssembly exports run(byteCount,ceiling,release,gain) and peak(byteCount).
+// Two planar float32 channels start at 0 and 4096. Gain is linked, with
+// instantaneous attack and a one-pole release, identical to Strip Peak mode.
+const engineKey='inpoinlabs.mixer.engine.v1';
+const perfOpts={low:true,eco:true,bypass:true,adaptive:true,gl:true,wake:false};
+try{
+ const saved=JSON.parse(localStorage.getItem(engineKey));
+ for(const k in perfOpts)if(typeof saved?.[k]==='boolean')perfOpts[k]=saved[k]
+}catch{}
+const runtime={ui:0,stamp:0,cpu:0,dsp:null,drops:0,offset:0,gl:'Belum dibuka',wake:null,wakeDenied:false,wasm:false,rt:'Belum diukur'};
+let kernelModule,peakMeter;
+try{
+ kernelModule=new WebAssembly.Module(Uint8Array.from(atob('AGFzbQEAAAABDgJgBH98fHwBfGABfwF8AwMCAAEFAwEAAQcUAwNtZW0CAANydW4AAARwZWFrAAEKmgECdAIBfwN8A0AgBCoCALshBSAEKgKAILshBkQAAAAAAADwPyABIAWZIAaZpUSV1iboCy4RPqWjpCEHIAcgAyACIAcgA6GioCAHIANjGyEDIAQgBSADorY4AgAgBCAGIAOitjgCgCAgBEEEaiIEIABJDQALIAMLIwIBfwF8A0AgAiABKgIAu5mlIQIgAUEEaiIBIABJDQALIAIL'),c=>c.charCodeAt(0)));
+ const k=new WebAssembly.Instance(kernelModule).exports,heap=new Float32Array(k.mem.buffer);
+ peakMeter=data=>{heap.set(data);return k.peak(data.byteLength)}
+}catch{kernelModule=null}
+function counted(fn){
+ const start=performance.now();
+ try{return fn()}finally{runtime.ui+=performance.now()-start}
+}
+function readDrops(){
+ const value=ctx?.playbackStats?.underrunEvents;
+ return Number.isFinite(value)?value:null
+}
+async function updateWake(){
+ const wanted=()=>perfOpts.wake&&!document.hidden&&ctx?.state==='running';
+ if(!wanted()){if(runtime.wake)await runtime.wake.release().catch(()=>{});return}
+ if(runtime.wake||runtime.requesting||!navigator.wakeLock)return;
+ runtime.requesting=true;runtime.wakeDenied=false;
+ try{
+  const lock=await navigator.wakeLock.request('screen');
+  runtime.wake=lock;
+  lock.addEventListener('release',()=>{if(runtime.wake===lock)runtime.wake=null});
+  if(!wanted())await lock.release()
+ }catch{runtime.wakeDenied=true;if(perfOpts.wake)warn('Wake Lock tidak diizinkan perangkat.')}
+ finally{runtime.requesting=false}
+}
+document.addEventListener('visibilitychange',updateWake);
+window.addEventListener('pageshow',updateWake);
+function visualTick(){
+ const now=performance.now();
+ if(!runtime.stamp)runtime.stamp=now;
+ if(now-runtime.stamp>=1000){
+  runtime.cpu=Math.min(100,100*runtime.ui/(now-runtime.stamp));runtime.ui=0;runtime.stamp=now
+ }
+ if(!document.hidden&&ctx.state==='running'){
+  if(!$('panel').open||$('large'))refreshSpectra();
+  if(!$('panel').open||!perfOpts.eco){
+   for(const i of visibleInputs())led(channels[i].a,'l'+i);
+   meters.forEach((a,i)=>led(a,'m'+i))
+  }
+ }else if(!document.hidden){
+  for(const i of visibleInputs())led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i))
+ }
+}
+function tick(){
+ try{counted(visualTick)}
+ finally{setTimeout(tick,document.hidden?750:ctx.state!=='running'?180:perfOpts.eco?74:40)}
+}
+function secondsAhead(s){
+ return s?.rows&&!s.paused?Math.max(0,(s.next-checkPosition(s))/s.rate):0
+}
+function adaptPlayback(s,ms){
+ s.readMs=ms;
+ const max=Math.max(3,Math.min(10,Math.floor(112*1024*1024/(8*s.rate*s.rows.length))-1));
+ if(!perfOpts.adaptive){s.goal=3;return}
+ if(ms>250||s.start!=null&&s.next-s.from>=s.rate*2&&secondsAhead(s)<1.2){
+  s.goal=Math.min(max,s.goal+2);s.good=0
+ }else if(++s.good>=20){s.goal=Math.max(3,s.goal-1);s.good=0}
+}
+function enginePanel(root){
+ const b=block(root,'Audio • Performance'),controls=line(b);
+ const choices=[['low','Low Latency'],['eco','Performance Mode'],['bypass','Auto DSP Bypass'],['adaptive','Adaptive Buffer'],['gl','GPU Analyzer'],['wake','Screen Wake Lock']];
+ for(const [key,name] of choices){
+  const btn=action(controls,name,()=>{
+   perfOpts[key]=!perfOpts[key];btn.classList.toggle('on',perfOpts[key]);btn.setAttribute('aria-pressed',perfOpts[key]);
+   try{localStorage.setItem(engineKey,JSON.stringify(perfOpts))}catch{}
+   if(key==='wake')updateWake();
+   if(key==='bypass')sync();
+   if(key==='low'&&runtime.low!==perfOpts.low)warn('Mode latensi diterapkan saat halaman dibuka ulang. Selesaikan rekaman dahulu.')
+  },perfOpts[key]?'on':'');
+  btn.setAttribute('aria-pressed',perfOpts[key]);if(key==='wake'&&!navigator.wakeLock)btn.disabled=true
+ }
+ const cards=elem('div',b,null,'perfCards');
+ function card(name,bar=false){
+  const cell=elem('div',cards);elem('small',cell,name);const value=elem('strong',cell);
+  const gauge=bar?elem('meter',cell):null;
+  if(gauge){gauge.max=100;gauge.low=60;gauge.high=85;gauge.optimum=10}
+  return (label,n)=>{if(value.textContent!==label)value.textContent=label;if(gauge)gauge.value=n||0}
+ }
+ const ui=card('CPU • UI mixer',true),dsp=card('DSP • Worklet',true),hw=card('Dropout audio'),ssd=card('Putus SSD'),base=card('Base latency'),out=card('Output latency'),queued=card('Buffer SSD'),active=card('Dynamics aktif');
+ const info=elem('p',b),row=line(b);
+ action(row,'Reset counter',()=>{runtime.offset=readDrops()||0;runtime.drops=0});
+ const latency=elem('output',row);latency.textContent=runtime.rt;
+ const tools=elem('details',b);elem('summary',tools,'Ukur latency pulang-pergi • Loopback');
+ elem('p',tools,'Gunakan sinyal musik yang sedang diputar melalui OUT 1 dan kembalikan melalui loopback soundcard ke input khusus yang di-mute. Hindari monitoring langsung dan feedback. Pengukuran pasif, tanpa nada uji. Hasil mencakup jalur keluaran dan masukan.');
+ let selectedReturn=0;
+ choose(tools,'Input return',list(32,title),0,i=>selectedReturn=i);
+ action(tools,'Ukur loopback',async btn=>{
+  btn.disabled=true;runtime.rt='Mengukur…';
+  try{runtime.rt=await measureLoop(selectedReturn)}catch(e){runtime.rt=e.message}finally{btn.disabled=false;latency.textContent=runtime.rt}
+ });
+ elem('p',b,'CPU UI dan DSP adalah perkiraan waktu kerja tampilan mixer dan AudioWorklet. Filter bawaan browser di luar hitungan. Tanda — berarti data tidak tersedia. Adaptive Buffer khusus playback SSD. Low Latency berlaku setelah refresh.');
+ const ms=v=>Number.isFinite(v)?(v*1000).toFixed(1)+' ms':'—';
+ return ()=>{
+  const running=ctx.state==='running',load=running?runtime.dsp:null,events=readDrops();
+  ui(runtime.cpu.toFixed(1)+'%',runtime.cpu);dsp(load==null?'—':load.toFixed(1)+'%',load);
+  hw(events==null?'—':String(Math.max(0,events-runtime.offset)));ssd(String(runtime.drops));
+  base(ms(ctx.baseLatency));out(ms(ctx.outputLatency));queued(check?.rows?secondsAhead(check).toFixed(1)+' / '+check.goal+' s':'—');
+  active(String([...channels,...mixes].filter(n=>n.dyn.node).length)+' / 39');
+  latency.textContent=runtime.rt;
+  info.textContent=[workStatus,ctx.sampleRate+' Hz',runtime.low?'Low Latency':'Balanced',runtime.low===perfOpts.low?'':'Refresh untuk menerapkan',runtime.wasm?'WASM Peak + Meter':peakMeter?'WASM Meter':'DSP JS',perfOpts.gl?'RTA '+runtime.gl:'RTA Canvas',!navigator.wakeLock?'Wake Lock tidak tersedia':runtime.wake?'Layar aktif':perfOpts.wake?(runtime.wakeDenied?'Wake Lock ditolak':'Wake Lock menunggu'):''].filter(Boolean).join(' · ')
+ }
+}
+function correlateReturn(){
+ onmessage=({data:[a,b,rate]})=>{
+  const size=Math.round(rate*.14),limit=Math.round(.5*rate),stride=Math.max(1,Math.floor(rate/10000)),begin=Math.round(.03*rate);
+  let xx=0,best=0,at=-1;
+  const scores=new Float32Array(limit);
+  for(let i=begin;i<begin+size;i+=stride)xx+=a[i]*a[i];
+  if(xx>size/stride*1e-8)for(let d=0;d<limit;d++){
+   let xy=0,yy=0;
+   for(let i=begin;i<begin+size;i+=stride){const v=b[i+d];xy+=a[i]*v;yy+=v*v}
+   const v=yy>size/stride*1e-8?Math.abs(xy)/Math.sqrt(xx*yy):0;
+   scores[d]=v;if(v>best){best=v;at=d}
+  }
+  let second=0;
+  for(let d=0;d<limit;d++)if(Math.abs(d-at)>rate*.002)second=Math.max(second,scores[d]);
+  postMessage(best>.48&&best-second>.055?at*1000/rate:null)
+ }
+}
+async function measureLoop(i){
+ if(!proReady||ctx.state!=='running'||!router||quiet||pendingOutput||check||session||preparing)throw Error('Aktifkan output live dan hentikan Recorder.');
+ const n=channels[i];
+ if(!state.ch[i].mute||(!n.port&&!n.stream?.active)||n.audio||state.ch[i].solo)throw Error('Pilih input live yang di-mute tanpa Solo.');
+ const gate=router.gate,node=new AudioWorkletNode(ctx,'loop-reader',{numberOfInputs:2,outputChannelCount:[1],channelCount:1,channelCountMode:'explicit',channelInterpretation:'discrete'});
+ const url=URL.createObjectURL(new Blob(['('+correlateReturn.toString()+')()'],{type:'text/javascript'}));
+ let worker,timer;
+ try{
+  worker=new Worker(url);
+  const result=new Promise((ok,fail)=>{
+   worker.onmessage=e=>ok(e.data);worker.onerror=()=>fail(Error('Analisis tidak tersedia.'));
+   node.port.onmessage=({data})=>worker.postMessage([...data,ctx.sampleRate],data.map(a=>a.buffer));
+   timer=setTimeout(()=>fail(Error('Pengukuran melewati batas waktu.')),4500)
+  });
+  gate.connect(node,0,0);n.live.connect(node,0,1);node.connect(ctx.destination);
+  const v=await result;
+  if(router.gate!==gate||!state.ch[i].mute||v==null)throw Error('Sinyal tidak cocok. Periksa musik dan loopback.');
+  return 'OUT 1 → '+title(i)+' ≈ '+v.toFixed(2)+' ms'
+ }finally{
+  clearTimeout(timer);worker?.terminate();URL.revokeObjectURL(url);node.port.close();
+  try{gate.disconnect(node)}catch{}try{n.live.disconnect(node)}catch{}node.disconnect()
+ }
+}
+let rtaGL;
+function makeGraphGL(){
+ const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl2',{alpha:false,antialias:false,depth:false,powerPreference:'low-power'});
+ if(!gl)return null;
+ const program=gl.createProgram();
+ function shader(kind,code){
+  const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error('RTA shader');
+  gl.attachShader(program,s);gl.deleteShader(s)
+ }
+ shader(gl.VERTEX_SHADER,`#version 300 es
+ layout(location=0) in float height;
+ out float level;
+ void main(){
+  float x=(float(gl_InstanceID)+float(gl_VertexID%2))/240.0;
+  level=height*float(gl_VertexID/2);
+  gl_Position=vec4(2.0*x-1.0,2.0*level-1.0,0.,1.);
+ }`);
+ shader(gl.FRAGMENT_SHADER,`#version 300 es
+ precision mediump float;
+ in float level;
+ out vec4 color;
+ void main(){
+  vec3 low=vec3(.086,.455,.68),mid=vec3(.275,.94,.77),hi=vec3(1.,.816,.443);
+  color=vec4(level<.55?mix(low,mid,level/.55):mix(mid,hi,(level-.55)/.45),1.);
+ }`);
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('RTA program');
+ gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+ gl.bufferData(gl.ARRAY_BUFFER,240*4,gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,1,gl.FLOAT,false,0,0);gl.vertexAttribDivisor(0,1);
+ gl.clearColor(.02,.055,.113,1);
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();runtime.gl='Canvas';rtaGL=null});
+ return {canvas,draw(vals){
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,vals);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,240)
+ }}
+}
+function analyzerCanvas(root,width){
+ if(perfOpts.gl&&rtaGL===undefined)try{rtaGL=makeGraphGL()}catch{rtaGL=null}
+ const c=perfOpts.gl&&rtaGL?rtaGL.canvas:document.createElement('canvas');
+ root.append(c);c.width=width;c.height=260;runtime.gl=c===rtaGL?.canvas?'WebGL 2':'Canvas';return c
+}
 // Equal spacing for the labeled console marks. The last step is full attenuation.
 const marks=[6,3,0,-3,-6,-10,-15,-20,-30,-40,-60,-61],intervals=marks.length-1;
 function taper(value){
@@ -792,7 +1006,8 @@ function rail(i,v){
  <div class="slot"><input aria-label="${label} volume" aria-orientation="vertical" aria-valuetext="${fmt(v)}" class="fader" type="range" min="-61" max="6" step=".1" value="${v}" oninput="level(${i},+this.value)"><div class="travel"><div class="cap"></div></div></div>
  ${lamp(i<0?(i===-1?'m0':'m1'):'l'+i)}</div><output id="v${i}">${fmt(v)}</output>`
 }
-function level(i,v){
+function level(i,v){return counted(()=>setFaderLevel(i,v))}
+function setFaderLevel(i,v){
  if(i<0){
   const m=state.main[bus];
   if(m.linked){m.vol=m.right=v;paintFader(-1,v);paintFader(-2,v)}
@@ -806,7 +1021,17 @@ function level(i,v){
   }
   if(P().pairs[i>>1]){state.ch[i^1].vol[bus]=v;paintFader(i^1,v)}
  }
- paintFader(i,v);sync()
+ paintFader(i,v);changed();
+ if(!ctx)return;
+ // Moving a fader only changes that strip and its linked partner.
+ if(i<0){
+  const set=k=>{const m=state.main[k],s=mixes[k].sides;param(s[0].gain,db(m.vol));param(s[1].gain,db(m.linked?m.vol:m.right))};
+  set(bus);if(bus&&P().auxPairs[(bus-1)>>1])set(bus%2?bus+1:bus-1)
+ }else{
+  const solo=state.ch.some(c=>c.solo)&&(P().cue==='off'||cueAvailable());
+  const set=k=>channelSync(channels[k],state.ch[k],k,solo);
+  set(i);if(P().pairs[i>>1])set(i^1)
+ }
 }
 function flip(i,k,b){
  let c=i<0?state.main[bus]:state.ch[i];
@@ -899,7 +1124,7 @@ function draw(i,canvas){
 }
 function updateBand(i,k){
  changed();mirrorEQ(i);
- const b=state.ch[i].eq[k],e=channels[i].eq[k];
+ const b=state.ch[i].eq[k],e=channels[i].eq[k];channelBypass(channels[i],state.ch[i].eq);
  [e.frequency,e.gain,e.Q].forEach((p,j)=>param(p,b[j]));
  draw(i,$('eq'+i))
 }
@@ -1201,7 +1426,7 @@ function useRack(stream){
   silence(true);releaseRack(true);refreshIO();messageIO('Input terputus. Hubungkan ulang perangkat.')
  }
 }
-const rawCapture={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+const rawCapture={get latency(){return {ideal:(runtime.low??perfOpts.low) ? .005 : .025}},echoCancellation:false,noiseSuppression:false,autoGainControl:false};
 async function openInput(){
  let c=choice($('inDev')),id=c.id,s;if(c.error)return;
  if($('inDev').selectedOptions[0]?.disabled){deviceInfo('Perangkat belum terdeteksi. Izinkan akses atau pilih perangkat lain.');return}
@@ -1432,7 +1657,7 @@ function knobs(i){
   function change(v){
    changed();
    v=limit(Math.round(v*10)/10,lo,hi);
-   if(k){c.tone[k-1]=v;param(channels[i].eq[3-k].gain,v)}
+   if(k){c.tone[k-1]=v;channelBypass(channels[i],filterSettings(c));param(channels[i].eq[3-k].gain,v)}
    else{c.trim=v;param(channels[i].input.gain,db(v))}
    mirrorEQ(i);refresh();draw(i,$('large'));draw(i,$('eq'+i))
   }
@@ -1607,6 +1832,33 @@ function restorePorts(){
 // Audio thread. Ports carry settings, periodic readings and interleaved recording blocks.
 function registerMixerProcessors(){
  const sr=sampleRate, gain=x=>10**(x/20), coef=ms=>1-Math.exp(-1000/(sr*Math.max(.01,ms)));
+ // Timings cover only our worklet callbacks. Aggregate to reduce coarse clock noise.
+ let spent=0,epoch=0,kernel=null,heap=null;
+ function registerTimed(name,Processor){
+  const process=Processor.prototype.process;
+  Processor.prototype.process=function(inputs,outputs){
+   const t=Date.now(),result=process.call(this,inputs,outputs);
+   spent+=Math.max(0,Date.now()-t);
+   if(name==='loud'&&currentFrame-epoch>=sr){
+    this.port.postMessage({work:spent*sr/((currentFrame-epoch)*10),wasm:!!kernel});
+    epoch=currentFrame;spent=0
+   }
+   return result
+  };
+  registerProcessor(name,Processor)
+ }
+ class LoopReader extends AudioWorkletProcessor{
+  constructor(){super();this.a=new Float32Array(Math.round(sr*.72));this.b=new Float32Array(this.a.length);this.at=0}
+  process(inputs,outputs){
+   const n=Math.min(outputs[0][0].length,this.a.length-this.at);
+   for(let j=0;j<n;j++){
+    this.a[this.at]=inputs[0][0]?.[j]||0;this.b[this.at++]=inputs[1][0]?.[j]||0
+   }
+   if(this.at===this.a.length){this.port.postMessage([this.a,this.b],[this.a.buffer,this.b.buffer]);return false}
+   return true
+  }
+ }
+ registerProcessor('loop-reader',LoopReader);
  class Strip extends AudioWorkletProcessor{
   constructor(){
    super();this.v=1;this.g=1;this.hold=0;this.low=[0,0];this.sib=[0,0];this.de=0;this.power=0;this.limit=1;this.frame=0;
@@ -1621,6 +1873,14 @@ function registerMixerProcessors(){
   process(ins,outs){
    let x=ins[0],y=outs[0],p=this.p;if(!x.length)return true;
    if(!p){for(let c=0;c<y.length;c++)y[c].set(x[c]||x[0]);return true}
+   if(kernel&&p.limit==='Peak'&&p.bypass&&!p.gateOn&&!p.deEss&&this.v===1&&this.g===1&&this.de===0&&y.length===2&&y[0].length<=1024){
+    const len=y[0].length;heap.set(x[0]);heap.set(x[1]||x[0],1024);
+    this.limit=kernel.run(len*4,this.ceiling,this.release,this.limit);
+    if(len===128){y[0].set(heap.l);y[1].set(heap.r)}
+    else{y[0].set(heap.subarray(0,len));y[1].set(heap.subarray(1024,1024+len))}
+    if((this.frame+=len)>sr/12){this.frame=0;this.port.postMessage({gr:-20*Math.log10(Math.max(1e-6,this.limit)),open:true})}
+    return true
+   }
    for(let j=0;j<y[0].length;j++){
     let peak=0,hiss=0;
     for(let c=0;c<y.length;c++){
@@ -1652,7 +1912,7 @@ function registerMixerProcessors(){
    return true
   }
  }
- registerProcessor('strip',Strip);
+ registerTimed('strip',Strip);
  class Special extends AudioWorkletProcessor{
   constructor(){super();this.r=[new Float32Array(sr),new Float32Array(sr)];this.w=0;this.phase=0;this.sign=[1,1];this.lp=[0,0];this.sub=[0,0];this.env=[0,0];this.port.onmessage=e=>this.p=e.data}
   process(ins,outs){
@@ -1679,7 +1939,7 @@ function registerMixerProcessors(){
    return true
   }
  }
- registerProcessor('special',Special);
+ registerTimed('special',Special);
  class Capture extends AudioWorkletProcessor{
   constructor(o){
    super();const {start,length,bits}=o.processorOptions;
@@ -1708,9 +1968,17 @@ function registerMixerProcessors(){
    return true
   }
  }
- registerProcessor('capture',Capture);
+ registerTimed('capture',Capture);
  class Loudness extends AudioWorkletProcessor{
-  constructor(){super();this.win=new Float32Array(Math.round(.4*sr));this.sum=0;this.at=0;this.m=0}
+  constructor(options){super();
+   try{
+    const module=options.processorOptions?.module;
+    if(module){
+     const k=new WebAssembly.Instance(module).exports;
+     heap=new Float32Array(k.mem.buffer);heap.l=heap.subarray(0,128);heap.r=heap.subarray(1024,1152);kernel=k
+    }
+   }catch{}
+   this.win=new Float32Array(Math.round(.4*sr));this.sum=0;this.at=0;this.m=0}
   process(ins,outs){
    const x=ins[0];for(let j=0;j<outs[0][0].length;j++){
     let v=0;for(let c=0;c<x.length;c++)v+=x[c][j]**2;
@@ -1720,7 +1988,7 @@ function registerMixerProcessors(){
    return true
   }
  }
- registerProcessor('loud',Loudness)
+ registerTimed('loud',Loudness)
 }
 
 const bands31=[20,25,31.5,40,50,63,80,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3150,4000,5000,6300,8000,10000,12500,16000,20000];
@@ -1768,7 +2036,8 @@ function section(from,to){
  return {start,end,time,nodes:[],pre:meter(),post:meter()}
 }
 function configureSection(s,p){
- const shape=[p.hSlope%12?p.hp:0,p.lSlope%12?p.lp:0,p.hSlope,p.lSlope,p.graphic?.map(x=>x!==0),p.notch?.length].join('/');
+ const useBand=g=>!perfOpts.bypass||g!==0;
+ const shape=[p.param?.map(b=>useBand(b[1])),p.hSlope%12?p.hp:0,p.lSlope%12?p.lp:0,p.hSlope,p.lSlope,p.graphic?.map(x=>x!==0),p.notch?.length].join('/');
  if(shape!==s.shape){
   s.shape=shape;s.start.disconnect();s.nodes.forEach((n,j)=>{
     if(!s.taps?.includes(n))n.disconnect();
@@ -1790,7 +2059,7 @@ function configureSection(s,p){
    s.countXO=s.nodes.length;
    s.taps??=list(3,()=>gainNode());
    s.nodes.push(s.taps[0]);
-   p.param.forEach(([f,g,q])=>add('peaking',f,q,g));
+   p.param.forEach(([f,g,q])=>{if(useBand(g))add('peaking',f,q,g)});
    s.nodes.push(s.taps[1]);
    p.graphic.forEach((g,i)=>{if(g)add('peaking',bands31[i],4.318,g)});
    s.nodes.push(s.taps[2]);
@@ -1802,7 +2071,7 @@ function configureSection(s,p){
  let j=0;
  for(let [slope,f] of [[p.hSlope,p.hp],[p.lSlope,p.lp]])for(let k=0;k<Math.floor(slope/12);k++)param(s.params[j++].frequency,f);
  if(p.param){
-  for(let [f,g,q] of p.param){let n=s.params[j++];param(n.frequency,f);param(n.gain,g);param(n.Q,q)}
+  for(let [f,g,q] of p.param){if(!useBand(g))continue;let n=s.params[j++];param(n.frequency,f);param(n.gain,g);param(n.Q,q)}
   p.graphic.forEach(g=>{if(g)param(s.params[j++].gain,g)});
   p.notch.forEach(f=>param(s.params[j++].frequency,f))
  }
@@ -1811,6 +2080,7 @@ function dynamics(src,dest){
  const input=gainNode(),out=gainNode();src.connect(input).connect(out).connect(dest);
  return {input,out,reading:{gr:0,open:true}}
 }
+const dynKeys=Object.keys(dynBase());
 function setDynamics(d,p){
  const enabled=p.gateOn||!p.bypass||p.deEss||p.limit!=='Off';
  if(!enabled){
@@ -1822,7 +2092,9 @@ function setDynamics(d,p){
   d.node=new AudioWorkletNode(ctx,'strip',{outputChannelCount:[2],channelCount:2,channelCountMode:'explicit'});
   d.node.port.onmessage=e=>d.reading=e.data;d.input.disconnect();d.input.connect(d.node).connect(d.out);d.prev=null
  }
- const key=JSON.stringify(p);if(d.prev!==key){d.node.port.postMessage(p);d.prev=key}
+ const values={};let dirty=!d.prev;
+ for(const k of dynKeys){values[k]=p[k];if(p[k]!==d.prev?.[k])dirty=true}
+ if(dirty){d.node.port.postMessage(values);d.prev=values}
 }
 function inputChain(input,first,last,pan){
  input.disconnect(first);
@@ -1844,13 +2116,14 @@ function makeFX(){
  return {input,ret,dry,effect,nodes:[],lfos:[]}
 }
 function setFX(u,p,active){
+ if(perfOpts.bypass&&(p.mute||!p.ret||!p.mix))active=false;
  const type=p.kind;
  param(u.ret.gain,p.mute?0:p.ret/100);
  param(u.dry.gain,1-p.mix/100);param(u.effect.gain,p.mix/100);
  const shape=active?type+(['Hall','Plate','Room'].includes(type)?p.decay:''):'';
  if(shape!==u.shape){
   u.lfos.forEach(n=>n.stop());u.nodes.forEach(n=>n.disconnect());
-  u.input.disconnect();u.input.connect(u.dry);u.nodes=[];u.lfos=[];u.shape=shape;u.delay=[];u.feedback=[];u.depth=null;u.special=null;
+  u.input.disconnect();u.input.connect(u.dry);u.nodes=[];u.lfos=[];u.shape=shape;u.delay=[];u.feedback=[];u.depth=null;u.special=null;u.params=null;
   if(!active)return;
   const add=n=>{u.nodes.push(n);return n};
   if(['Hall','Room','Plate'].includes(type)){
@@ -1894,7 +2167,7 @@ function setFX(u,p,active){
  u.delay.forEach(d=>param(d.delayTime,p.ms/1000));
  u.feedback.forEach(n=>param(n.gain,p.fb/100));
  if(u.depth){param(u.depth.gain,p.depth/100*(type==='Phaser'?500:type==='Chorus'?.01:.004));param(u.lfos[0].frequency,p.rate)}
- if(u.special)u.special.port.postMessage(p)
+ if(u.special){const id=JSON.stringify(p);if(id!==u.params){u.params=id;u.special.port.postMessage(p)}}
 }
 function initPro(){
  cueMix=gainNode(0);
@@ -1952,12 +2225,14 @@ function channelSync(n,c,i,solo){
 }
 function initLoudness(){
  const high=filterNode('highshelf',1681,.707,4),low=filterNode('highpass',38,-6.0);
- const node=new AudioWorkletNode(ctx,'loud',{outputChannelCount:[1]});
- node.port.onmessage=e=>loud=e.data;
+ let node;
+ try{node=new AudioWorkletNode(ctx,'loud',{outputChannelCount:[1],processorOptions:{module:kernelModule}})}
+ catch{node=new AudioWorkletNode(ctx,'loud',{outputChannelCount:[1]})}
+ node.port.onmessage=e=>{if(typeof e.data==='number')loud=e.data;else{runtime.dsp=e.data.work;runtime.wasm=e.data.wasm}};
  series([outs,high,low,node,gainNode(0),ctx.destination])
 }
 function peakFreq(analyser){
- const a=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(a);
+ const a=analyser.trace??=new Float32Array(analyser.frequencyBinCount);analyser.getFloatFrequencyData(a);
  let freq=0,peak=-120,contrast=0;
  for(let k=12;k<a.length-12;k++){
   if(a[k]>peak&&a[k]>-45){
@@ -2001,7 +2276,7 @@ function panelPro(titleText,view){
  return root
 }
 function refreshWhile(fn,interval=100){
- clearInterval(liveTimer);fn();liveTimer=setInterval(()=>{if(!$('panel').open)clearInterval(liveTimer);else fn()},interval)
+ clearInterval(liveTimer);counted(fn);liveTimer=setInterval(()=>{if(!$('panel').open)clearInterval(liveTimer);else if(!document.hidden)counted(fn)},perfOpts.eco?Math.max(84,interval):interval)
 }
 function choose(parent,label,options,current,fn){
  const row=elem('label',parent,null,'choice');elem('span',row,label);
@@ -2106,7 +2381,7 @@ function releaseScope(){scopeStop?.();scopeStop=null}
 function spectrumFeed(source){
  const split=ctx.createChannelSplitter(2);
  source.connect(split);
- const pairs=[32768,4096].map(size=>list(2,k=>{
+ const pairs=(perfOpts.eco?[16384,4096]:[32768,4096]).map(size=>list(2,k=>{
   const a=ctx.createAnalyser();a.fftSize=size;a.smoothingTimeConstant=.55;
   split.connect(a,k);return {a,b:new Float32Array(size/2)}
  }));
@@ -2201,7 +2476,7 @@ function filterGraph(root,m,o,peq){
  let last='',freq,mag,phase,response,peaks;
  function draw(){
   const {w,h,x,y,r,b,H,W,top,bottom,X,Y}=bounds();if(W<2||H<2)return;
-  const ratio=Math.min(2,devicePixelRatio||1),N=Math.min(1024,Math.round(W)),bars=Math.floor(W/4);
+  const ratio=Math.min(perfOpts.eco?1.25:2,devicePixelRatio||1),N=Math.min(perfOpts.eco?640:1024,Math.round(W)),bars=Math.floor(W/4);
   const g=canvas.getContext('2d');
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
    canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
@@ -2361,7 +2636,7 @@ function outputUI(k=bus,tab=0){
  }else if(tab===2){
   graphicEQ(root,m,o)
  }else{
-  const view=elem('canvas',root);view.width=900;view.height=260;let post=true;
+  const view=analyzerCanvas(root,900);let post=true;
   const row=line(root);choose(row,'RTA',['Pre EQ','Post output'],1,v=>post=!!v);
   switcher(row,'Auto notch',o,'auto');action(row,'Clear notch',()=>{o.notch=[];apply(o)});
   elem('p',root,'Deteksi eksperimental. Nada musik yang stabil juga dapat memicu notch. Maksimal 6 notch per bus.');
@@ -2468,19 +2743,25 @@ function metersUI(){
 }
 function spectrumData(a){
  const data=a.trace||(a.trace=new Float32Array(a.frequencyBinCount));a.getFloatFrequencyData(data);
- const v=new Float32Array(240);for(let j=0;j<v.length;j++){
+ const v=a.bars??=new Float32Array(240);for(let j=0;j<v.length;j++){
   const n=Math.max(1,Math.round(20*1000**(j/v.length)*a.fftSize/ctx.sampleRate)),end=Math.round(20*1000**((j+1)/v.length)*a.fftSize/ctx.sampleRate);
   let max=-90;for(let k=n;k<Math.max(n+1,end)&&k<data.length;k++)max=Math.max(max,data[k]);v[j]=limit((max+90)/90,0,1)
  }return v
 }
 function plotRTA(canvas,a){
- const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height,vals=spectrumData(a);g.clearRect(0,0,w,h);
+ const vals=spectrumData(a);
+ if(canvas===rtaGL?.canvas){rtaGL.draw(vals);return vals}
+ if(!canvas.getContext('2d')){
+  if(!canvas.fallback){const el=canvas.fallback=document.createElement('canvas');el.width=canvas.width;el.height=canvas.height;canvas.replaceWith(el)}
+  canvas=canvas.fallback
+ }
+ const g=canvas.getContext('2d'),w=canvas.width,h=canvas.height;g.clearRect(0,0,w,h);
  const grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#ffd071');grad.addColorStop(.45,'#46efc5');grad.addColorStop(1,'#1674ad');g.fillStyle=grad;
  vals.forEach((v,k)=>g.fillRect(k*w/240,h*(1-v),w/240,h*v));return vals
 }
 function spectrum(){
  const root=panelPro('Analyzer • '+labels[bus],'Analyzer');
- const info=elem('output',root),top=elem('canvas',root);top.width=960;top.height=260;
+ const info=elem('output',root),top=analyzerCanvas(root,960);
  elem('small',root,'20 Hz   ·   200 Hz   ·   2 kHz   ·   20 kHz     /     −90…0 dBFS');
  const gridEl=grid(root),spec=elem('canvas',block(gridEl,'Spectrogram ↑')),scope=elem('canvas',block(gridEl,'Stereo vectorscope'));
  spec.width=480;spec.height=200;scope.width=420;scope.height=200;
@@ -2491,7 +2772,7 @@ function spectrum(){
   levels(meters);const [l,r]=meters.map(m=>m.data);let ab=0,aa=0,bb=0;
   g.fillStyle='#0a141c66';g.fillRect(0,0,420,200);g.fillStyle='#49efc9';
   for(let i=0;i<l.length;i++){
-   aa+=l[i]*l[i];bb+=r[i]*r[i];ab+=l[i]*r[i];g.fillRect(210+(l[i]-r[i])*96,100-(l[i]+r[i])*48,2,2)
+   aa+=l[i]*l[i];bb+=r[i]*r[i];ab+=l[i]*r[i];if(!perfOpts.eco||!(i%4))g.fillRect(210+(l[i]-r[i])*96,100-(l[i]+r[i])*48,2,2)
   }
   const f=peakFreq(an);info.textContent='LUFS-M ≈ '+(loud<-100?'—':loud.toFixed(1))+'  ·  Correlation '+(aa*bb?(ab/Math.sqrt(aa*bb)).toFixed(2):'—')+'  ·  Peak '+Math.round(f.freq)+' Hz'+(f.contrast>24?' • cek feedback':'')
  },55)
@@ -2600,6 +2881,7 @@ function cleanupTools(){stopTalk();stopGenerator();learning=null}
 function studio(){
  const root=panelPro('Studio','Studio'),bar=elem('div',root,null,'tiles');
  for(const [l,f] of [['Routing',()=>routing()],['Scenes & JSON',scenes],['Custom Layer',()=>groupsUI(4)],['Talkback / CUE',()=>groupsUI(3)],['Fullscreen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()],['Lock controls',lockUI]])action(bar,l,f);
+ const refreshEngine=enginePanel(root);
  const g=grid(root),a=block(g,'Signal generator'),cfg={freq:1000,level:-36};let kind='Sine',dest=bus;
  choose(a,'Signal',['Sine','Pink Noise','White Noise'],0,i=>{stopGenerator();kind=['Sine','Pink Noise','White Noise'][i]});
  choose(a,'Bus',labels,bus,k=>{dest=k;stopGenerator()});
@@ -2611,7 +2893,7 @@ function studio(){
  action(b,'Connect MIDI',midiEnable);action(b,'Learn',()=>{if(!midiAccess)return warn('Connect MIDI dulu.');learning=target;warn('Gerakkan knob CC yang diinginkan.')});
  action(b,'Hapus mapping',()=>{P().midi={};changed()});
  elem('p',b,'CC mengatur fader bus aktif. Keluar dari Studio untuk membatalkan Learn.');
- const info=elem('output',root);refreshWhile(()=>info.textContent=workStatus+' · '+ctx.sampleRate+' Hz · baseLatency '+((ctx.baseLatency||0)*1000).toFixed(1)+' ms · '+(navigator.serviceWorker?.controller?'Cache offline aktif':'Buka via HTTPS untuk cache offline'))
+ refreshWhile(refreshEngine,300)
 }
 function lockUI(){
  $('panel').close();lock=true;document.querySelectorAll('header,nav,main,#side').forEach(el=>el.inert=true);
@@ -2762,7 +3044,7 @@ async function scanRecovery(){
   const runs=await transact(r=>r.getAll(),'readonly'),held=(await navigator.locks.query()).held;
   recoveries=runs.filter(m=>!held.some(l=>l.name===m.id));
   if(recoveries.length&&!session){$('rec').textContent='Recorder • Pulihkan';warn('Rekaman terputus terdeteksi. Buka Recorder untuk memulihkan WAV.')}
-  else if(!session)$('rec').textContent='Recorder'
+  else if(!session&&!check)$('rec').textContent='Recorder'
  }catch{}
 }
 function queueSlice(run){
@@ -2832,7 +3114,7 @@ async function recordStart(){
   stopVirtual();takes=[];recNote='';lastTake=null;
   const start=run.start=Math.ceil((ctx.currentTime+.4)*rate),length=m.dir?Number.MAX_SAFE_INTEGER-start:maxSeconds()*rate;
   for(const i of ids){
-   const n=channels[i],src=i===32?mixes[0].master:[n.input,n.eq.at(-1),n.gain][recTap];
+   const n=channels[i],src=i===32?mixes[0].master:[n.input,n.postEQ,n.gain][recTap];
    const node=new AudioWorkletNode(ctx,'capture',{channelCount:2,channelCountMode:'explicit',outputChannelCount:[1],processorOptions:{bits:m.bits,start,length}});
    const t={i,node,src,chunks:[],wave:[],incoming:[]};run.tracks.push(t);
    node.onprocessorerror=()=>failTake(run,Error('AudioWorklet gagal'));
@@ -2989,13 +3271,18 @@ async function pumpCheck(s){
  const token=s.token;s.loading=true;
  const active=()=>check===s&&s.token===token;
  try{
-  while(active()&&s.next<s.total&&s.next-checkPosition(s)<s.rate*3){
-   const at=s.next,n=Math.min(s.rate,s.total-at);
+  while(active()&&s.next<s.total&&s.next-checkPosition(s)<s.rate*s.goal){
+   const readStart=performance.now(),at=s.next,n=Math.min(s.rate,s.total-at);
    const buffers=await Promise.all(s.rows.map(row=>checkBuffer(row,at,n,s.rate)));
    if(!active())return;
+   adaptPlayback(s,performance.now()-readStart);
    if(s.start==null)s.start=ctx.currentTime+.18;
    const time=s.start+(at-s.from)/s.rate;
-   if(time<ctx.currentTime+.01)throw Error('Pembacaan WAV terlambat. Periksa SSD.');
+   if(time<ctx.currentTime+.01){
+    runtime.drops++;
+    if(!perfOpts.adaptive||++s.retry>2)throw Error('Pembacaan WAV terlambat. Periksa SSD.');
+    setCheckPosition(s,at,false);return
+   }
    for(let j=0;j<s.rows.length;j++){
     const node=ctx.createBufferSource();node.buffer=buffers[j];node.connect(channels[s.rows[j].i].input);
     node.onended=()=>{
@@ -3018,7 +3305,7 @@ function setCheckPosition(s,frame,paused){
 }
 async function startCheck(source){
  if(session||preparing||check||restoring)return;
- const s=check={source,nodes:new Set(),token:0,progress:''};
+ const s=check={source,goal:3,retry:0,good:0,nodes:new Set(),token:0,progress:''};
  try{
   await enable();if(check!==s)return;
   $('rec').classList.add('checking');$('rec').textContent='Soundcheck';recUI();
@@ -3062,7 +3349,7 @@ function checkUI(root,status,s){
  refreshWhile(()=>{
   play.textContent=s.paused?'▶ Lanjut':'Ⅱ Jeda';
   if(!seeking)seek.value=checkPosition(s);
-  status.textContent=(s.paused?'Jeda':s.start==null?'Memuat…':'▶')+' • '+checkClock(seek.value/s.rate)+' / '+checkClock(s.total/s.rate)+' • '+s.rows.length+' trek • '+s.rate+' Hz'
+  status.textContent=(s.paused?'Jeda':s.start==null?'Memuat…':'▶')+' • '+checkClock(seek.value/s.rate)+' / '+checkClock(s.total/s.rate)+' • '+s.rows.length+' trek • '+s.rate+' Hz • Buffer '+secondsAhead(s).toFixed(1)+' s'
  })
 }
 function recUI(){
