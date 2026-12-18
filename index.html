@@ -102,6 +102,19 @@ header button:nth-of-type(5){color:#ffd080}
 #applyChannel{background:var(--ch);border-color:var(--ch)}
 #channelPick button:disabled{opacity:.45}
 select[hidden]{display:none!important}
+dialog:has(#peq){width:min(840px,96vw);max-height:96dvh;padding:16px}
+#large,#bank canvas{touch-action:none;user-select:none;cursor:grab}
+#large{height:clamp(195px,35dvh,390px);border-radius:8px;background:#0b121c;box-shadow:inset 0 0 0 1px #314054}
+#peq small{display:block;line-height:1.4;margin:8px 0 12px}
+.bands{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.bands button{background:#121a24;color:var(--ink);border:1px solid var(--ink);padding:9px 2px}
+.bands [aria-pressed=true]{background:var(--ink);color:#0a1420}
+#tuning{accent-color:var(--tone)}
+#tuning .row,#processing .row{display:grid;grid-template-columns:88px minmax(0,1fr) 96px;gap:10px;margin:7px 0}
+#tuning input,#processing input{width:100%;height:27px;margin:0}
+#tuning output{color:var(--tone);font-size:14px;padding:7px 0}
+#processing{border-top:1px solid #394452;margin-top:12px;padding-top:6px}
+@media(max-width:550px){dialog:has(#peq){padding:10px;font-size:13px}#tuning .row,#processing .row{grid-template-columns:66px minmax(0,1fr) 79px;gap:6px}#tuning output{font-size:12px}#large{height:31dvh;min-height:180px}#body:has(#peq) h2{font-size:16px}}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
@@ -143,7 +156,7 @@ function init(){
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
- outs.gain.value=1;outs.connect(an);wire();
+ outs.gain.value=1;outs.connect(an);wire(false);
  let split=ctx.createChannelSplitter(2);outs.connect(split);meters=list(2,i=>{let a=meter();split.connect(a,i);return a});
  ctx.onstatechange=statusUI;
  ctx.addEventListener('sinkchange',()=>{
@@ -198,12 +211,119 @@ function button(i,k,on){return `<button class="${k} ${on?'on':''}" onclick="flip
 const colors=['#4ae4f6','#59aaff','#9e9aff','#d492ff','#f797d5','#ffb365','#f2d567','#6ae3a3',
  '#66e0c9','#67c8ff','#849fff','#b9a1ff','#efa0ff','#ffac89','#ffd675','#b4e779'];
 const busColors=['#3ce8ce','#65c6ff','#a296ff','#e299ff','#ffa9cf','#ffbf69','#90e692'];
-function draw(i,canvas){
- let g=canvas.getContext('2d'),w=canvas.width=600,h=canvas.height=230;g.strokeStyle=colors[i];g.lineWidth=6;g.beginPath();
- let freq=Float32Array.from({length:w},(_,j)=>20*1000**(j/w)),line=new Float32Array(w);
- if(ctx)for(let e of channels[i].eq){let mag=new Float32Array(w);e.getFrequencyResponse(freq,mag,new Float32Array(w));mag.forEach((v,k)=>line[k]+=20*Math.log10(v))}
- line.forEach((y,x)=>g.lineTo(x,h/2-y*h/36));g.stroke()
+const bandInk=['#58ddff','#65e6a6','#ffbe61','#d69aff'];
+const chosen=Array(16).fill(0), limit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const freqNorm=f=>Math.log10(f/20)/3;
+const hzAt=x=>Math.round(20*1000**limit(x,0,1));
+let previewFilter;
+function geometry(canvas){
+ const big=canvas.id==='large',w=canvas.clientWidth,h=canvas.clientHeight;
+ const x=big?36:6,y=big?16:4,width=w-x-(big?19:6),height=h-y-(big?28:4);
+ return {big,w,h,x,y,width,height,X:f=>x+width*freqNorm(f),Y:g=>y+height*(18-g)/36}
 }
+function draw(i,canvas){
+ if(!canvas||!canvas.isConnected)return;
+ const {big,w,h,x,y,width,height,X,Y}=geometry(canvas);
+ if(width<1||height<1)return;
+ const ratio=Math.min(devicePixelRatio||1,3),g=canvas.getContext('2d');
+ canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);g.scale(ratio,ratio);
+ const eq=state.ch[i].eq,active=chosen[i],ink=bandInk[active];
+ const segment=(a,b,c,d,color)=>{g.strokeStyle=color;g.lineWidth=1;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
+ if(big){
+  g.fillStyle='#a3b5c8';g.font='11px system-ui';g.textAlign='right';g.textBaseline='middle';
+  for(let v=-18;v<=18;v+=6){
+   segment(x,Y(v),x+width,Y(v),v?'#253345':'#647890');
+   g.fillText((v>0?'+':'')+v,x-7,Y(v))
+  }
+  g.textAlign='center';
+  for(let k=0;k<3;k++)for(let a of [20,30,40,50,60,70,80,90,100,150]){
+   const f=a*10**k;segment(X(f),y,X(f),y+height,a===20||a===100?'#293749':'#192431')
+  }
+  for(let f of w<440?[20,100,500,2000,10000,20000]:[20,50,100,200,500,1000,2000,5000,10000,20000])
+    g.fillText(f>=1000?f/1000+'k':f,X(f),h-12);
+  segment(X(eq[active][0]),y,X(eq[active][0]),y+height,ink+'88')
+ }
+ const N=Math.ceil(width)+1,dbs=new Float32Array(N);
+ // A detached filter shows the requested curve even while audio is paused.
+ if(ctx){
+  if(!previewFilter){previewFilter=ctx.createBiquadFilter();previewFilter.type='peaking'}
+  const f=Float32Array.from({length:N},(_,j)=>Math.min(ctx.sampleRate/2,20*1000**(j/(N-1))));
+  const mag=new Float32Array(N),phase=new Float32Array(N);
+  for(const [freq,gain,q] of eq){
+   if(gain===0)continue;
+   previewFilter.frequency.value=freq;previewFilter.gain.value=gain;previewFilter.Q.value=q;
+   previewFilter.getFrequencyResponse(f,mag,phase);
+   for(let j=0;j<N;j++)dbs[j]+=20*Math.log10(Math.max(1e-6,mag[j]))
+  }
+ }
+ const color=big?'#e1f7ff':colors[i];
+ g.save();g.beginPath();g.rect(x,y,width,height);g.clip();g.beginPath();
+ dbs.forEach((v,j)=>g.lineTo(x+j*width/(N-1),Y(v)));
+ g.strokeStyle=color;g.lineWidth=big?2.3:1.6;g.stroke();
+ g.lineTo(x+width,Y(0));g.lineTo(x,Y(0));g.closePath();g.fillStyle=(big?ink:color)+'30';g.fill();g.restore();
+ for(const k of [0,1,2,3].filter(k=>k!==active).concat(active)){
+  const cx=X(eq[k][0]),cy=Y(eq[k][1]),r=big?11:3.5,tone=big?bandInk[k]:color;
+  if(big&&k===active){g.beginPath();g.arc(cx,cy,15,0,2*Math.PI);g.strokeStyle=tone;g.lineWidth=1.5;g.stroke()}
+  g.beginPath();g.arc(cx,cy,r,0,2*Math.PI);g.fillStyle=tone;g.fill();g.lineWidth=1;g.strokeStyle='#08121a';g.stroke();
+  if(big){g.fillStyle='#08111b';g.font='bold 12px system-ui';g.fillText(k+1,cx,cy)}
+ }
+}
+function updateBand(i,k){
+ const b=state.ch[i].eq[k],e=channels[i].eq[k];
+ [e.frequency,e.gain,e.Q].forEach((p,j)=>param(p,b[j]));
+ draw(i,$('eq'+i))
+}
+function bindGraph(i,canvas,refresh){
+ let drag;
+ const big=canvas.id==='large';
+ const repaint=()=>{if(refresh)refresh();else draw(i,canvas)};
+ function nearest(e){
+  const rect=canvas.getBoundingClientRect(),{X,Y}=geometry(canvas);
+  let best=chosen[i],distance=Infinity;
+  for(let k of [chosen[i],0,1,2,3]){
+   const [f,g]=state.ch[i].eq[k],d=Math.hypot(e.clientX-rect.left-X(f),e.clientY-rect.top-Y(g));
+   if(d<distance){distance=d;best=k}
+  }
+  return {best,distance}
+ }
+ canvas.onpointerdown=e=>{
+  if(drag||e.button!==0)return;
+  const {best,distance}=nearest(e);
+  if(big&&distance>28)return;
+  if(!ctx)init();
+  chosen[i]=best;
+  const [f,g]=state.ch[i].eq[best];
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,f,g,k:best,moved:false};
+  canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';repaint()
+ };
+ canvas.onpointermove=e=>{
+  if(!drag){canvas.style.cursor=nearest(e).distance<28?'grab':'pointer';return}
+  if(e.pointerId!==drag.id)return;
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+  drag.moved=true;
+  const {width,height}=geometry(canvas),b=state.ch[i].eq[drag.k];
+  b[0]=hzAt(freqNorm(drag.f)+dx/width);
+  b[1]=limit(Math.round((drag.g-36*dy/height)*10)/10,-15,15);
+  updateBand(i,drag.k);if(big)refresh()
+ };
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+  if(!drag||e.pointerId!==drag.id)return;
+  const expand=!big&&!drag.moved&&e.type==='pointerup';
+  drag=null;canvas.style.cursor='grab';
+  if(expand)edit(i)
+ };
+ if(big)canvas.onwheel=e=>{
+  if(!e.deltaY||drag)return;
+  e.preventDefault();const k=chosen[i],b=state.ch[i].eq[k];
+  b[2]=limit(Math.round(b[2]*10-Math.sign(e.deltaY))/10,.2,12);
+  updateBand(i,k);refresh()
+ };
+}
+window.addEventListener('resize',()=>{
+ for(let i=start;i<start+8;i++)draw(i,$('eq'+i));
+ if($('large')&&$('panel').open)draw(+$('large').dataset.channel,$('large'))
+});
 function page(n){start=n;$('bank').scrollLeft=0;render()}
 function setBus(n){bus=n;if(ctx)monitor();sync();render()}
 function render(){
@@ -212,8 +332,8 @@ function render(){
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
- $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
- for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}draw(i,$('eq'+i))}
+ $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
+ for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
@@ -357,7 +477,7 @@ function disconnectRouter(){
  for(let [node,tap] of router.taps){node.disconnect(tap);tap.disconnect()}
  router=null
 }
-function wire(){
+function wire(redraw=true){
  disconnectRouter();monitor();
  let d=ctx.destination,N=fixed?countOut:Math.min(2,capacity());
  try{d.channelCount=N;d.channelInterpretation='discrete'}
@@ -370,7 +490,7 @@ function wire(){
    channels.forEach((c,i)=>routeNode(c.gain,direct[i],merger))
  }else routeNode(outs,N===1?'1':'1+2',merger);
  merger.connect(gate).connect(d);
- param(gate.gain,quiet?0:1);sync();statusUI();render()
+ param(gate.gain,quiet?0:1);sync();statusUI();if(redraw)render()
 }
 function silence(v){
  if(!v&&fixed&&capacity()!==countOut){messageIO('Jumlah port berubah. Klik Terapkan & reset port OUT.');return}
@@ -599,13 +719,39 @@ function slider(label,min,max,v,fn,step=1){
  row.children[1].oninput=e=>{row.lastChild.textContent=e.target.value;fn(+e.target.value);sync()};$('body').append(row)
 }
 function edit(i){
- init();let c=state.ch[i];show(title(i)+' • Channel','<div class="row"><input type="text" maxlength="18" id="label" placeholder="Nama channel"><button onclick="source('+i+')">Input</button></div><canvas id="large"></canvas>');
+ init();const c=state.ch[i];
+ show(title(i)+' • Parametric EQ',`<div class="row"><input type="text" maxlength="18" id="label" placeholder="Nama channel"><button onclick="source(${i})">Input</button></div>
+ <div id="peq">
+ <canvas id="large" data-channel="${i}" aria-label="Grafik PEQ, 20 Hz hingga 20 kHz, skala vertikal dB"></canvas>
+ <small>Seret titik untuk mengubah frekuensi dan gain. Gunakan slider Q untuk lebar filter.</small>
+ <div class="bands">${bandInk.map((col,k)=>`<button style="--ink:${col}" data-band="${k}">Band ${k+1}</button>`).join('')}</div>
+ <div id="tuning"></div>
+ </div><div id="processing"></div>`);
+ $('panel').scrollTop=0;
  $('label').value=c.name;$('label').oninput=e=>{c.name=e.target.value.trim();render()};
  slider('Gain dB',-24,18,c.trim,v=>c.trim=v);slider('Comp dB',-60,0,c.comp,v=>c.comp=v);
  slider('Echo %',0,100,c.send,v=>c.send=v);
- c.eq.forEach((band,k)=>{let t=document.createElement('em');t.textContent='PEQ '+(k+1);$('body').append(t);
- ['Hz','dB','Q'].forEach((l,j)=>slider(l,[20,-15,.2][j],[20000,15,12][j],band[j],v=>band[j]=v,[1,.5,.1][j]))});
- function refresh(){if(!$('large')||!$('panel').open)return;draw(i,$('large'));if($('eq'+i))if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}draw(i,$('eq'+i));frame=requestAnimationFrame(refresh)}refresh()
+ for(const row of document.querySelectorAll('#body>label'))$('processing').append(row);
+ const controls=[['Frekuensi',20,20000,1],['Gain PEQ',-15,15,.1],['Q',.2,12,.1]].map(([label,min,max,step],j)=>{
+  const row=document.createElement('label');row.className='row';
+  row.innerHTML=`<span>${label}</span><input aria-label="${label}" type="range" min="${min}" max="${max}" step="${step}"><output></output>`;
+  $('tuning').append(row);
+  const input=row.children[1];input.oninput=()=>{
+   const k=chosen[i];c.eq[k][j]=+input.value;updateBand(i,k);refresh()
+  };return input
+ });
+ const buttons=[...document.querySelectorAll('.bands button')];
+ buttons.forEach((b,k)=>b.onclick=()=>{chosen[i]=k;refresh()});
+ function refresh(){
+  const k=chosen[i],band=c.eq[k];
+  $('peq').style.setProperty('--tone',bandInk[k]);
+  buttons.forEach((b,j)=>b.setAttribute('aria-pressed',j===k));
+  controls.forEach((el,j)=>{
+   el.value=band[j];el.nextElementSibling.textContent=[band[0]+' Hz',(band[1]>0?'+':'')+band[1].toFixed(1)+' dB',band[2].toFixed(1)][j]
+  });
+  draw(i,$('large'))
+ }
+ bindGraph(i,$('large'),refresh);refresh()
 }
 function fx(){show('FX • Stereo echo','<p>Atur Echo % di tiap channel untuk mengirim sinyal MAIN LR.</p>');slider('Time ms',40,1200,state.time,v=>state.time=v);slider('Feedback %',0,80,state.repeat,v=>state.repeat=v);slider('Return %',0,100,state.ret,v=>state.ret=v)}
 function spectrum(){init();show('Analyzer • '+labels[bus],'<canvas id="fft"></canvas><div class="row">20 Hz<span></span>200 Hz<span></span>2 kHz<span></span>20 kHz</div><p>Output stereo setelah fader master · −90 hingga 0 dBFS</p>');
