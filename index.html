@@ -449,6 +449,42 @@ nav .quick button{padding:0}
 #master .twins .rail .led{margin-block:calc(var(--cap) * .55)}
 @media(min-width:1400px){nav{gap:.55vw}#bank article .name{letter-spacing:.5px}}
 @media(max-width:900px){nav button,nav #mix{padding-inline:7px}.pan i:after{inset:13% 47% 51%}}
+#panel:has(.scopePanel),#panel:has(.eqRack){width:min(1180px,98vw);max-width:98vw}
+#pro .scopePanel{margin:10px 0 8px;--band:#29e7ff}
+.scopeKey{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:#c6e6ff;background:#0b1b37;padding:10px 13px;border-radius:9px 9px 0 0;font:12px system-ui}
+.scopeKey strong{font-size:12px;margin:0;color:#fff}
+.scopeKey span:first-of-type{color:#75ffed}.scopeKey span+span{color:#87ceff}.scopeKey b{margin-left:auto;color:var(--band)}
+#pro #response{height:clamp(192px,29dvh,360px);border-radius:0 0 9px 9px;touch-action:none;cursor:crosshair;background:#061227}
+#pro .scopePanel:has(.outBands) #response{height:clamp(210px,36dvh,390px)}
+.scopePanel small{margin-top:6px}
+#pro .outBands{grid-template-columns:repeat(8,1fr);margin:10px 0 6px}
+#pro .outBands button{padding:9px 0;background:#0b1a31;color:var(--ink);border-color:var(--ink)}
+#pro .outBands button[aria-pressed=true]{background:var(--ink);color:#021126}
+#pro .outTune{accent-color:var(--band);background:#0b1b37;color:#f3f9ff;padding:3px 14px;border-radius:9px}
+#pro .outTune output{color:var(--band);font-weight:bold}
+#pro .eqRack{display:grid;grid-template-columns:70px repeat(31,minmax(29px,1fr));gap:1px;overflow-x:auto;background:#051126;border:1px solid #233c63;border-radius:11px;--cap:34px;--cw:26px;--eqh:clamp(220px,42dvh,480px);color:#e9f3ff;margin:9px 0 12px}
+.eqAxis,.geqStrip{display:grid;grid-template-rows:28px var(--eqh) 32px;align-items:center;justify-items:center;background:linear-gradient(#142849,#091528);padding:5px 0 9px;font:600 11px Arial;min-width:0}
+.eqAxis{position:sticky;left:0;z-index:3;box-shadow:3px 0 7px #0007}
+.axisPair{display:grid;grid-template-columns:1fr 1fr;align-self:stretch;width:100%;margin:calc(var(--cap)/2) 0}
+.axisCol{position:relative;color:#eff5ff;text-align:center}
+.axisCol+div{color:#42efdc;border-left:1px solid #335076}
+.axisCol:before{content:attr(data-type);position:absolute;inset:-16px 0 auto;font-size:9px}
+.axisCol span{position:absolute;left:0;right:0;transform:translateY(-50%);font-weight:500}
+.axisCol .unity{font-weight:900}
+.geqStrip .slot{width:100%;height:100%;position:relative}
+.geqStrip .slot:before{inset:calc(var(--cap)/2) 0;width:100%;border:0;border-radius:0;background:linear-gradient(transparent calc(50% - 1px),#7caee6 calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)),repeating-linear-gradient(to bottom,#364865 0 1px,transparent 1px 12.5%);box-shadow:none}
+.geqStrip .led{position:absolute;inset:calc(var(--cap)/2) 0;width:17px;background:#010711;mask:none;margin:0 auto;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px #41526f}
+.geqStrip .led i b{margin:1px;background:var(--lamp);border-radius:1px;box-shadow:0 0 4px var(--lamp)}
+#pro .geqStrip input.eqSlide{position:absolute;inset:0;width:100%;height:100%;opacity:0;z-index:1;touch-action:none;cursor:ns-resize;writing-mode:vertical-lr;direction:rtl;margin:0}
+#pro .geqStrip output{font:600 11px Arial;padding:4px 0;background:none;color:#86f8ed}
+.geqStrip:hover,.geqStrip:focus-within{background:#214171}
+.geqStrip:focus-within .cap{outline:2px solid #00f5d5}
+@media(max-width:650px){
+ #pro .outBands{grid-template-columns:repeat(4,1fr);gap:5px}
+ .scopeKey{gap:6px 10px;font-size:10px;padding:7px}.scopeKey b{margin:0}
+ #pro .outTune{padding:3px 7px}
+ #pro .eqRack{grid-template-columns:60px repeat(31,39px)}
+}
 </style>
 <header><div class="brand"><svg width="42" height="38" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1><small>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer">Muhammad Dimas Saputro</a></small><small>Inpoin Labs - Ngawi, Indonesia</small></div></div>
 <svg class="aurora" viewBox="0 0 700 88" preserveAspectRatio="none" aria-hidden="true"><defs>
@@ -562,7 +598,7 @@ async function reconnectIO(){
  document.querySelectorAll('header,nav,main,#side').forEach(el=>el.inert=true);
  $('power').textContent='Menghubungkan…';
  try{
-  silence(true);tryResume();
+  silence(true);tryResume();await remapSavedDevices();
   if(pendingOutput&&links.out){
    try{
     await ctx.setSinkId(links.out);
@@ -587,7 +623,7 @@ async function reconnectIO(){
    try{
     stream=await capture(links.rack==='default'?'':links.rack,true);useRack(stream);restorePorts();
     if(links.inputs.some((v,i)=>v?.port&&v.key===links.rack&&!channels[i].port))errors.push('port USB')
-   }catch{if(rack?.stream!==stream)stream?.getTracks().forEach(t=>t.stop());errors.push('input USB');if(['NotAllowedError','TimeoutError'].includes(e.name))throw e}
+   }catch(e){if(rack?.stream!==stream)stream?.getTracks().forEach(t=>t.stop());errors.push('input USB');if(['NotAllowedError','TimeoutError'].includes(e.name))throw e}
   }
   let denied=false;
   for(const [i,ref] of links.inputs.entries()){
@@ -891,11 +927,11 @@ function bindGraph(i,canvas,refresh){
   drag=null;canvas.style.cursor='grab';
   if(expand)edit(i)
  };
- if(big)canvas.onwheel=e=>{
-  if(!e.deltaY||drag)return;
+ canvas.onwheel=e=>{
+  if(!e.deltaY||drag||e.ctrlKey||e.metaKey)return;
   e.preventDefault();const k=chosen[i],b=state.ch[i].eq[k];
   b[2]=limit(Math.round(b[2]*10-Math.sign(e.deltaY))/10,.2,12);
-  updateBand(i,k);refresh()
+  updateBand(i,k);refresh?.()
  };
 }
 window.addEventListener('resize',()=>{
@@ -933,7 +969,7 @@ function linkLRMix(){
  syncPair(m);sync();render()
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
-function show(t,html){cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
+function show(t,html){releaseScope();cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
 function help(){show('DIGITAL MIXER','<p>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Muhammad Dimas Saputro</a><br>Inpoin Labs - Ngawi, Indonesia</p><h3>Mulai mixing</h3><p>1. Klik Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
 function clearInput(i,retain=false){if(virtual.length)stopVirtual();
  if(!retain){forgetPick('ch'+i);links.inputs[i]=null;changed()}
@@ -1159,7 +1195,7 @@ async function openInput(){
   if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   silence(true);useRack(s);s=null;
   rememberPick($('inDev'));links.selectedIn=$('inDev').value;
-  links.rack=c.share?'display':id||rack.id||'';links.rackActive=!c.share;
+  links.rack=c.share?'display':id||rack.id||'';links.rackLabel=rack.label;links.rackActive=!c.share;
   restorePorts();changed();
   await scan({input:links.selectedIn});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
  }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(inputError(e,c.share));messageIO('Input belum terhubung.')}
@@ -1175,7 +1211,7 @@ async function openOutput(){
    const fits=v=>v==='main'||v==='off'||v.split('+').every(p=>Number(p)<=countOut);
    patch=patch.map(v=>fits(v)?v:'off');direct=direct.map(v=>fits(v)?v:'off')
   }
-  pendingOutput=false;rememberPick($('outDev'));links.out=links.selectedOut=id;fixed=true;changed();
+  pendingOutput=false;rememberPick($('outDev'));links.out=links.selectedOut=id;links.outLabel=$('outDev').selectedOptions[0]?.text||'';fixed=true;changed();
   wire();messageIO('Output siap. Periksa pemetaan sebelum klik Buka output.')
  }catch(e){
   pendingOutput=true;wire();messageIO('Output ditolak ('+e.name+'). Pilih output sistem dan coba lagi.')
@@ -1398,7 +1434,7 @@ function knobs(i){
    }else lastTap=0;
    drag=null
   };
-  d.onwheel=e=>{e.preventDefault();change(get()-Math.sign(e.deltaY)*(e.shiftKey ? .1 : .5))};
+  d.onwheel=e=>{if(e.ctrlKey||e.metaKey)return;e.preventDefault();change(get()-Math.sign(e.deltaY)*(e.shiftKey ? .1 : .5))};
   d.onkeydown=e=>{
    const steps={ArrowUp:.5,ArrowRight:.5,ArrowDown:-.5,ArrowLeft:-.5};
    if(e.key in steps){e.preventDefault();change(get()+steps[e.key])}
@@ -1447,7 +1483,7 @@ function edit(i){
  }
  bindGraph(i,$('large'),refresh);refresh()
 }
-function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, termasuk pemetaan USB. Setelah refresh, mixer mencoba memulihkan perangkat audio aktif. Slot scene manual hanya menyimpan parameter mixer.</p>');
+function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, termasuk pemetaan USB. Saat halaman dibuka kembali, mixer mencoba menyambungkan perangkat aktif termasuk mikrofon. Pilih Audio Off sebelum menutup halaman untuk mencegahnya. Slot scene manual hanya menyimpan parameter mixer.</p>');
  const bar=line($('body'));action(bar,'Export JSON',exportMix);action(bar,'Import JSON',importMix);action(bar,'Undo',()=>undoMix(-1));action(bar,'Redo',()=>undoMix(1));
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
@@ -1700,7 +1736,10 @@ function section(from,to){
 function configureSection(s,p){
  const shape=[p.hSlope%12?p.hp:0,p.lSlope%12?p.lp:0,p.hSlope,p.lSlope,p.graphic?.map(x=>x!==0),p.notch?.length].join('/');
  if(shape!==s.shape){
-  s.shape=shape;s.start.disconnect();s.nodes.forEach(n=>n.disconnect());s.nodes=[];s.params=[];
+  s.shape=shape;s.start.disconnect();s.nodes.forEach((n,j)=>{
+    if(!s.taps?.includes(n))n.disconnect();
+    else n.disconnect(s.nodes[j+1]||s.end)
+   });s.nodes=[];s.params=[];
   const add=(type,f,q,g)=>{let n=filterNode(type,f,q,g);s.nodes.push(n);s.params.push(n);return n};
   for(let [slope,f,type] of [[p.hSlope,p.hp,'highpass'],[p.lSlope,p.lp,'lowpass']]){
    let order=slope/6;
@@ -1714,8 +1753,13 @@ function configureSection(s,p){
    }
   }
   if(p.param){
+   s.countXO=s.nodes.length;
+   s.taps??=list(3,()=>gainNode());
+   s.nodes.push(s.taps[0]);
    p.param.forEach(([f,g,q])=>add('peaking',f,q,g));
+   s.nodes.push(s.taps[1]);
    p.graphic.forEach((g,i)=>{if(g)add('peaking',bands31[i],4.318,g)});
+   s.nodes.push(s.taps[2]);
    p.notch.forEach(f=>add('peaking',f,22,-9))
   }
   series([s.start,...s.nodes,s.end])
@@ -2013,7 +2057,7 @@ function dynamicsUI(i=selected,output=false){
  knobRow(gate,'De-ess depth',o,'deEss',0,20,.1);
  const t=comp.querySelector('input[type=range]');curve.onpointerdown=e=>{curve.setPointerCapture(e.pointerId);move(e)};
  function move(e){const r=curve.getBoundingClientRect();t.value=-70+70*(e.clientX-r.left)/r.width;t.oninput()}
- curve.onpointermove=e=>{if(curve.hasPointerCapture(e.pointerId))move(e)};curve.style.touchAction='none';
+ curve.onwheel=e=>adjustWheel(e,t);curve.onpointermove=e=>{if(curve.hasPointerCapture(e.pointerId))move(e)};curve.style.touchAction='none';
  refreshWhile(()=>{
   reduction.textContent='GR '+unit.dyn.reading.gr.toFixed(1)+' dB';open.textContent=!o.gateOn?'Bypass':unit.dyn.reading.open?'Open':'Closed';
   const g=curve.getContext('2d');g.clearRect(0,0,520,200);g.strokeStyle='#50e9d6';g.lineWidth=4;g.beginPath();
@@ -2022,11 +2066,252 @@ function dynamicsUI(i=selected,output=false){
   g.stroke();g.fillStyle='#ffa960';g.fillRect(520*(1+o.threshold/70),0,2,200)
  })
 }
+// Only the open Output tab analyses stereo audio. Take the stronger side per bin.
+let scopeStop;
+function releaseScope(){scopeStop?.();scopeStop=null}
+function spectrumFeed(source){
+ const split=ctx.createChannelSplitter(2);
+ source.connect(split);
+ const pairs=[32768,4096].map(size=>list(2,k=>{
+  const a=ctx.createAnalyser();a.fftSize=size;a.smoothingTimeConstant=.55;
+  split.connect(a,k);return {a,b:new Float32Array(size/2)}
+ }));
+ scopeStop=()=>{source.disconnect(split);split.disconnect()};
+ return {
+  read(){for(const pair of pairs)for(const {a,b} of pair)a.getFloatFrequencyData(b)},
+  peak(lo,hi){
+   if(ctx.state!=='running'||lo>=ctx.sampleRate/2)return -120;
+   const [l,r]=pairs[lo<400?0:1],scale=l.a.fftSize/ctx.sampleRate;
+   const start=Math.max(1,Math.ceil(lo*scale)),end=Math.min(l.b.length,Math.max(start+1,Math.ceil(hi*scale)));
+   let db=-120;
+   for(let i=start;i<end;i++)db=Math.max(db,l.b[i],r.b[i]);
+   return db
+  }
+ }
+}
+const outColors=['#29e7ff','#46efae','#c0ea4e','#ffbe52','#ff7649','#ff65b3','#b990ff','#6ba9ff'];
+const prettyHz=f=>f>=1000?+(f/1000).toFixed(2)+'k':String(f);
+function filterGraph(root,m,o,peq){
+ const s=m.filters,feed=spectrumFeed(s.taps[peq?1:0]),panel=elem('div',root,null,'scopePanel');
+ const strip=elem('div',panel,null,'scopeKey');
+ elem('strong',strip,peq?'PEQ 8':'CROSSOVER');
+ elem('span',strip,'●  Respons (dB)');
+ elem('span',strip,'▥  Spektrum (dBFS)');
+ const readout=elem('b',strip);
+ const canvas=elem('canvas',panel);canvas.id='response';canvas.setAttribute('aria-label',peq?'Respons PEQ delapan band':'Respons HPF dan LPF');
+ let band=0,drag=null,buttons=[],inputs=[];
+ const bounds=()=>{
+  const w=canvas.clientWidth,h=canvas.clientHeight,x=36,y=15,r=w-32,b=h-25,H=b-y,W=r-x;
+  const top=peq?18:6,bottom=peq?-18:-54;
+  return {w,h,x,y,r,b,H,W,top,bottom,X:f=>x+freqNorm(f)*W,Y:d=>y+H*(top-d)/(top-bottom)}
+ };
+ function selectBand(j){
+  band=j;buttons.forEach((bt,i)=>bt.setAttribute('aria-pressed',String(i===j)));
+  inputs.forEach((f,i)=>{f.value=o.param[j][i];f.nextSibling.textContent=[f.value+' Hz',Number(f.value).toFixed(1)+' dB',Number(f.value).toFixed(1)][i]});
+  panel.style.setProperty('--band',outColors[j])
+ }
+ function commit(){apply(o);selectBand(band)}
+ if(peq){
+  const tabs=elem('div',panel,null,'bands outBands');
+  buttons=o.param.map((_,j)=>{
+   const bt=action(tabs,'Band '+(j+1),()=>selectBand(j));bt.style.setProperty('--ink',outColors[j]);return bt
+  });
+  const tuning=elem('div',panel,null,'outTune');
+  inputs=[['Frekuensi',20,20000,1],['Gain PEQ',-15,15,.1],['Q',.2,15,.1]].map(([label,lo,hi,step],k)=>{
+   const row=elem('label',tuning,null,'ctrl');elem('span',row,label);
+   const f=elem('input',row);f.type='range';f.min=lo;f.max=hi;f.step=step;f.setAttribute('aria-label',label);elem('output',row);
+   f.oninput=()=>{o.param[band][k]=+f.value;commit()};return f
+  });
+  selectBand(0);
+  const row=line(panel);action(row,'Reset band',()=>{o.param[band]=outBase().param[band];commit()});
+  action(row,'Flat',()=>{o.param.forEach(p=>p[1]=0);commit()});
+  elem('small',row,'Seret titik untuk Hz dan gain. Roda mouse di grafik mengatur Q.');
+ }else elem('small',panel,'Seret titik HPF atau LPF yang aktif untuk mengubah frekuensi. Spektrum diukur setelah crossover, sebelum PEQ.');
+ function points(){
+  const {X,Y}=bounds();
+  if(peq)return o.param.map(([hz,g],i)=>({i,x:X(hz),y:Y(g),c:outColors[i]}));
+  return ['hp','lp'].filter(k=>o[k[0]+'Slope']).map(k=>({i:k,x:X(o[k]),y:Y(-3),c:k==='hp'?'#49e1fb':'#ffbc58'}))
+ }
+ function nearest(e){
+  const box=canvas.getBoundingClientRect();let best=null,dist=25;
+  for(const p of points()){
+   const d=Math.hypot(p.x+box.left-e.clientX,p.y+box.top-e.clientY);
+   if(d<dist){best=p;dist=d}
+  }
+  return best
+ }
+ function setCut(k,v){
+  const el=root.querySelector('[aria-label="'+k.toUpperCase()+'F Hz"]');
+  el.value=v;el.oninput()
+ }
+ canvas.onpointerdown=e=>{
+  if(e.button!==0||drag)return;
+  const hit=nearest(e);if(!hit)return;
+  if(peq)selectBand(hit.i);
+  drag={...hit,id:e.pointerId,x0:e.clientX,y0:e.clientY};
+  canvas.setPointerCapture(e.pointerId)
+ };
+ canvas.onpointermove=e=>{
+  if(!drag){canvas.style.cursor=nearest(e)?'grab':'crosshair';return}
+  if(e.pointerId!==drag.id)return;
+  const a=bounds(),hz=hzAt((drag.x+e.clientX-drag.x0-a.x)/a.W);
+  if(peq){
+   const p=o.param[drag.i];p[0]=hz;p[1]=limit(Math.round(10*(a.top-(drag.y+e.clientY-drag.y0-a.y)*36/a.H))/10,-15,15);commit()
+  }else setCut(drag.i,hz)
+ };
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===drag?.id)drag=null};
+ canvas.onwheel=e=>{
+  if(peq){const p=nearest(e);if(p)selectBand(p.i);adjustWheel(e,inputs[2])}
+  else{const p=nearest(e);if(p)adjustWheel(e,root.querySelector('[aria-label="'+p.i.toUpperCase()+'F Hz"]'))}
+ };
+ let last='',freq,mag,phase,response,peaks;
+ function draw(){
+  const {w,h,x,y,r,b,H,W,top,bottom,X,Y}=bounds();if(W<2||H<2)return;
+  const ratio=Math.min(2,devicePixelRatio||1),N=Math.min(1024,Math.round(W)),bars=Math.floor(W/4);
+  const g=canvas.getContext('2d');
+  if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){
+   canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)
+  }
+  g.setTransform(ratio,0,0,ratio,0,0);g.fillStyle='#061227';g.fillRect(0,0,w,h);
+  const line=(a,b,c,d,color)=>{g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.strokeStyle=color;g.stroke()};
+  g.lineWidth=1;g.font='11px system-ui';g.textBaseline='middle';g.textAlign='right';
+  for(let d=top;d>=bottom;d-=6){
+   g.fillStyle='#c2d9f3';g.fillText((d>0?'+':'')+d,x-7,Y(d));line(x,Y(d),r,Y(d),d?'#1c3252':'#5779a5')
+  }
+  g.textAlign='left';g.fillStyle='#7ac3d7';
+  for(let d=0;d>=-90;d-=15)g.fillText(d,r+5,y-H*d/90);
+  g.textAlign='center';g.fillStyle='#cfddfa';
+  for(const f of [20,30,40,50,60,70,80,90,100,200,300,400,500,600,700,800,900,1000,2000,3000,4000,5000,6000,7000,8000,9000,10000,20000]){
+   const major=(W<460?[20,100,500,2000,10000,20000]:[20,50,100,200,500,1000,2000,5000,10000,20000]).includes(f);
+   line(X(f),y,X(f),b,major?'#273f64':'#102542');
+   if(major)g.fillText(prettyHz(f),X(f),h-11)
+  }
+  if(!freq||freq.length!==N){
+   freq=Float32Array.from({length:N},(_,i)=>Math.min(ctx.sampleRate*.4999,20*1000**(i/(N-1))));
+   mag=new Float32Array(N);phase=new Float32Array(N);response=new Float32Array(N);peaks=new Float32Array(bars);last=''
+  }
+  const key=JSON.stringify(peq?o.param:[o.hp,o.lp,o.hSlope,o.lSlope]);
+  if(key!==last){
+   // Measure the same node types and coefficients even if audio is paused.
+   const nodes=peq?o.param.map(([f,g,q])=>filterNode('peaking',f,q,g)):s.nodes.slice(0,s.countXO);
+   response.fill(0);
+   for(const n of nodes){
+    let node=n;
+    if(!peq&&n.type)node=filterNode(n.type,n.type==='highpass'?o.hp:o.lp,n.Q.value);
+    node.getFrequencyResponse(freq,mag,phase);
+    for(let i=0;i<N;i++)response[i]+=20*Math.log10(Math.max(1e-8,mag[i]))
+   }
+   last=key
+  }
+  feed.read();
+  const grad=g.createLinearGradient(x,0,r,0);
+  ['#09b5ff','#00ebbc','#aadf65','#ffb23f','#ff5380','#9f62ff'].forEach((c,i)=>grad.addColorStop(i/5,c));
+  g.save();g.beginPath();g.rect(x,y,W,H);g.clip();g.fillStyle=grad;g.globalAlpha=.69;
+  for(let i=0;i<bars;i++){
+   const v=feed.peak(20*1000**(i/bars),20*1000**((i+1)/bars));
+   peaks[i]=Math.max(peaks[i]-.075,limit(1+v/90,0,1));
+   g.fillRect(x+i*W/bars,b-H*peaks[i],W/bars-.8,H*peaks[i])
+  }
+  g.globalAlpha=1;g.beginPath();
+  response.forEach((v,i)=>g.lineTo(x+W*i/(N-1),Y(v)));
+  g.lineWidth=2.3;g.strokeStyle='#75ffed';g.stroke();g.lineTo(r,b);g.lineTo(x,b);g.closePath();g.fillStyle='#4fead00e';g.fill();g.restore();
+  const dots=points().sort((a,b)=>+(a.i===band)-+(b.i===band));
+  for(const p of dots){
+   g.beginPath();g.arc(p.x,p.y,peq?10:8,0,Math.PI*2);g.fillStyle=p.c;g.fill();g.strokeStyle='#05122c';g.lineWidth=1.5;g.stroke();
+   if(peq&&p.i===band){g.beginPath();g.arc(p.x,p.y,14,0,Math.PI*2);g.strokeStyle=p.c;g.stroke()}
+   if(peq){g.fillStyle='#061023';g.font='bold 12px Arial';g.fillText(p.i+1,p.x,p.y)}
+  }
+  readout.textContent=peq?'B'+(band+1)+' · '+o.param[band][0]+' Hz · '+o.param[band][1]+' dB · Q '+o.param[band][2]:'HPF '+(o.hSlope?o.hp+' Hz':'Off')+'  /  LPF '+(o.lSlope?o.lp+' Hz':'Off')
+ }
+ return draw
+}
+function graphicEQ(root,m,o){
+ const feed=spectrumFeed(m.filters.taps[2]);
+ const bar=line(root);
+ action(bar,'Flat',()=>{o.graphic.fill(0);apply(o);columns.forEach(c=>c.paint())});
+ elem('small',bar,'Tinggi LED menunjukkan level setelah GEQ. Klik dua kali pada fader untuk kembali ke 0 dB.');
+ const bank=elem('div',root,null,'eqRack');
+ const axis=elem('div',bank,null,'eqAxis');
+ elem('b',axis,'Hz');const scales=elem('div',axis,null,'axisPair');
+ for(const [type,top,bottom,step] of [['GAIN',12,-12,3],['VU',0,-60,6]]){
+  const col=elem('div',scales,null,'axisCol');col.dataset.type=type;
+  for(let j=top;j>=bottom;j-=step){
+   const s=elem('span',col,(j>0?'+':'')+j);s.style.top=(top-j)*100/(top-bottom)+'%';
+   if(!j)s.className='unity'
+  }
+ }
+ elem('b',axis,'dB');
+ const columns=bands31.map((hz,j)=>{
+  const col=elem('div',bank,null,'geqStrip');
+  const head=elem('b',col,prettyHz(hz));head.title=hz+' Hz';
+  const slot=elem('div',col,null,'slot');
+  slot.innerHTML=lamp('vuBand'+j);
+  const f=elem('input',slot,null,'eqSlide');f.type='range';f.min=-12;f.max=12;f.step=.5;
+  f.setAttribute('aria-label',hz+' Hz');f.setAttribute('aria-orientation','vertical');
+  const travel=elem('div',slot,null,'travel');elem('div',travel,null,'cap');
+  const out=elem('output',col);
+  const paint=()=>{
+   const gain=o.graphic[j];f.value=gain;out.textContent=(gain>0?'+':'')+gain;f.setAttribute('aria-valuetext',gain+' dB');
+   slot.style.setProperty('--pos',(12-gain)*100/24+'%')
+  };
+  f.oninput=()=>{o.graphic[j]=+f.value;paint();apply(o)};
+  f.ondblclick=()=>{f.value=0;f.oninput()};paint();
+  return {paint,led:$('vuBand'+j),lo:j?Math.sqrt(hz*bands31[j-1]):hz/2**(1/6),hi:j<30?Math.sqrt(hz*bands31[j+1]):hz*2**(1/6),level:0}
+ });
+ elem('small',root,'GAIN = posisi fader (±12 dB)   •   VU = puncak spektrum per ⅓ oktaf (−60 sampai 0 dBFS)   •   Sebelum master');
+ refreshWhile(()=>{
+  feed.read();
+  for(const col of columns){
+   const value=feed.peak(col.lo,col.hi);
+   col.level=Math.max(0,col.level-1,Math.round(limit(1+value/60,0,1)*24));
+   if(col.level!==col.led.lit){
+    col.led.lit=col.level;col.led.style.clipPath='inset('+(100-col.level*100/24)+'% 0 0)'
+   }
+  }
+ },40)
+}
+
+async function remapSavedDevices(){
+ let devices;
+ try{devices=await navigator.mediaDevices.enumerateDevices()}catch{return}
+ function resolve(kind,id,label){
+  if(!id||['default','display','communications'].includes(id)||!label||/^(Mic|Microphone|USB|Input|Output)( \d+)?$/i.test(label))return id;
+  const list=devices.filter(d=>d.kind===kind&&d.deviceId);
+  if(list.some(d=>d.deviceId===id))return id;
+  const matches=list.filter(d=>d.label===label&&!['default','communications'].includes(d.deviceId));
+  return matches.length===1?matches[0].deviceId:id
+ }
+ const picks=links.picks||{};
+ for(const key of ['out','rack']){
+  const old=links[key],pick=picks[key],selected=key==='out'?'selectedOut':'selectedIn';
+  if(!old)continue;
+  const ports=key==='rack'?links.inputs.filter(v=>v?.port&&v.key===old):[];
+  const label=links[key+'Label']||ports[0]?.label.replace(/^IN \d+ · /,'')||(pick?.key===old&&pick.label);
+  const id=resolve(key==='out'?'audiooutput':'audioinput',old,label);
+  if(id===old)continue;
+  links[key]=id;
+  if(links[selected]===old)links[selected]=id;
+  if(pick?.key===old)pick.key=id;
+  for(const v of ports)v.key=id
+ }
+ links.inputs.forEach((v,i)=>{
+  if(!v?.capture)return;
+  const pick=picks['ch'+i],old=v.capture;
+  v.capture=resolve('audioinput',old,v.label);
+  if(pick?.pair===old)pick.pair=v.capture;
+  const key=v.key;
+  if(key===old)v.key=v.capture;
+  else if(key.startsWith('play:')&&pick?.key===key)v.key='play:'+resolve('audiooutput',key.slice(5),pick.label);
+  if(pick?.key===key)pick.key=v.key
+ })
+}
+
 function outputUI(k=bus,tab=0){
  const root=panelPro('Output • DLMS','Output'),p=P(),o=p.outputs[k],m=mixes[k];
  choose(root,'Output bus',labels,k,v=>outputUI(v,tab));
  tabs(root,['Crossover','PEQ 8','GEQ 31','RTA & Feedback'],tab,j=>outputUI(k,j));
  if(!tab){
+  const drawScope=filterGraph(root,m,o,false);
   const base=grid(root),a=block(base,'Filter • Butterworth'),b=block(base,'Dynamics & limiter');
   filtersUI(a,o);
   action(b,'Compressor & gate',()=>dynamicsUI(k,true));
@@ -2035,20 +2320,12 @@ function outputUI(k=bus,tab=0){
   knobRow(b,'Ceiling',o,'ceiling',-48,0,.1,' dBFS');knobRow(b,'Release',o,'lr',10,1500,1,' ms');
   if(k)switcher(b,'Link AUX '+(2*Math.floor((k-1)/2)+1)+' / '+(2*Math.floor((k-1)/2)+2),p.auxPairs,Math.floor((k-1)/2),()=>apply(o));
   const read=elem('output',b);elem('p',b,'Peak membatasi sampel digital. RMS memakai rata-rata sekitar 100 ms. Atur proteksi speaker di DSP hardware. Direct Out melewati prosesor bus.');
-  refreshWhile(()=>read.textContent=workStatus+' • GR '+m.dyn.reading.gr.toFixed(1)+' dB')
+  refreshWhile(()=>{drawScope();read.textContent=workStatus+' • GR '+m.dyn.reading.gr.toFixed(1)+' dB'},40)
  }else if(tab===1){
-  let g=grid(root);o.param.forEach((band,j)=>{
-   let b=block(g,'Band '+(j+1));[['Hz',20,20000,1],['Gain',-15,15,.1],['Q',.2,15,.1]].forEach(([l,min,max,s],r)=>knobRow(b,l,band,r,min,max,s,'',()=>apply(o)))
-  })
+  const drawScope=filterGraph(root,m,o,true);
+  refreshWhile(drawScope,40)
  }else if(tab===2){
-  action(root,'Flat',()=>{o.graphic.fill(0);apply(o);outputUI(k,tab)});
-  let bank=elem('div',root,null,'geq');
-  bands31.forEach((hz,j)=>{
-   let col=elem('label',bank);elem('span',col,hz>=1000?hz/1000+'k':hz);let f=elem('input',col);
-   f.type='range';f.min=-12;f.max=12;f.step=.5;f.value=o.graphic[j];let v=elem('b',col,f.value);
-   f.oninput=()=>{o.graphic[j]=+f.value;v.textContent=f.value;apply(o)};
-   f.ondblclick=()=>{f.value=0;f.oninput()}
-  })
+  graphicEQ(root,m,o)
  }else{
   const view=elem('canvas',root);view.width=900;view.height=260;let post=true;
   const row=line(root);choose(row,'RTA',['Pre EQ','Post output'],1,v=>post=!!v);
@@ -2395,7 +2672,7 @@ function recUI(){
  refreshWhile(()=>{status.textContent=session?'REC '+Math.max(0,ctx.currentTime-session.start/ctx.sampleRate).toFixed(1)+' s / '+maxSeconds()+' s':virtual.length?'Virtual soundcheck aktif':armed.size+' trek • maksimal '+maxSeconds()+' detik • '+ctx.sampleRate+' Hz'})
 }
 window.addEventListener('beforeunload',e=>{if(session||takes.length){e.preventDefault();e.returnValue=''}});
-$('panel').addEventListener('close',()=>{cleanupTools();clearInterval(liveTimer)});
+$('panel').addEventListener('close',()=>{if($('panel').open)return;releaseScope();cleanupTools();clearInterval(liveTimer)});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>warn('Cache offline tidak tersedia.'));
 
 function modeTheme(dark){
@@ -2455,12 +2732,32 @@ function sendUI(){
 
 recover();selected=start;upgrade(state);ready=true;initHistory();
 $('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
-if(resumeIO&&!audioPaused&&performance.getEntriesByType('navigation')[0]?.type==='reload'){
+if(resumeIO&&!audioPaused){
  reconnectIO().catch(()=>{restoring=false;statusUI();warn('Audio belum tersambung. Periksa Routing.')})
 }
+function adjustWheel(e,el){
+ if(!el||el.disabled||!e.deltaY||e.ctrlKey||e.metaKey||lock||restoring||e.defaultPrevented)return;
+ e.preventDefault();
+ const old=+el.value,step=+el.step||1,span=+el.max-Number(el.min||0);
+ let units=1;
+ if(!e.shiftKey){
+  if(el.classList.contains('fader'))units=5;
+  else if(el.closest('.pan'))units=2;
+  else if(span>=19000)units=Math.max(1,Math.round(old*.025/step));
+  else if(span/step>200)units=Math.min(50,Math.max(2,Math.round(span/step/150)))
+ }
+ const next=old-Math.sign(e.deltaY)*units*step;
+ el.value=old*next<0?0:next;
+ if(+el.value!==old)el.dispatchEvent(new Event('input',{bubbles:true}))
+}
+document.addEventListener('wheel',e=>{
+ const t=e.target;if(!t.closest)return;
+ const el=t.matches('input[type=range]')?t:t.closest('.rail,.ctrl,label.row,.geqStrip,.pan,.slot')?.querySelector('input[type=range]');
+ adjustWheel(e,el)
+},{passive:false});
 function moveFader(e){
  const el=e.target;
- if(!el.matches('.fader')||e.type==='pointerdown'&&e.button!==0)return;
+ if(!el.matches('.fader,.eqSlide')||e.type==='pointerdown'&&e.button!==0)return;
  const path=el.nextElementSibling,rect=path.getBoundingClientRect();
  if(e.type==='pointerdown'){
   el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);
@@ -2469,7 +2766,8 @@ function moveFader(e){
  }
  if(!el.hasPointerCapture(e.pointerId))return;
  e.preventDefault();
- const val=untaper((e.clientY-el.grab-rect.top)/rect.height);
+ const amount=(e.clientY-el.grab-rect.top)/rect.height;
+ const val=el.matches('.eqSlide')?12-24*amount:untaper(amount);
  el.value=Math.abs(val)<.14?0:val;
  el.dispatchEvent(new Event('input',{bubbles:true}))
 }

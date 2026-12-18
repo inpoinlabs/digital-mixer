@@ -46,7 +46,7 @@ Mixer menyimpan perubahan di penyimpanan lokal browser. Setelah refresh, fader, 
 
 Mode **Parametric** mendukung seret titik grafik, sedangkan **Tone Control** menyediakan Gain, High, Mid dan Low. Gain input digunakan di kedua mode.
 
-Pilihan perangkat, pasangan kabel virtual dan nomor port disimpan di profil browser yang sama. Saat halaman di-refresh, mixer otomatis mencoba menyambungkan kembali soundcard, kabel virtual, dan mikrofon yang sebelumnya aktif. Audio Off dan Mute tetap dihormati. Jika browser menahan pemutaran, klik **Aktifkan audio** sekali. Pada tab baru, gunakan **Audio + I/O** untuk memulai koneksi. Jika perangkat belum tersedia atau izin ditolak, periksa **Routing** dan buka output setelah memeriksa level. Pilihan baru yang belum diterapkan tetap tersimpan di daftar perangkat. File lokal dan berbagi audio tab perlu dipilih ulang. Menghapus data situs menghapus pengaturan.
+Pilihan perangkat, pasangan kabel virtual dan nomor port disimpan di profil browser yang sama. Saat halaman di-refresh atau dibuka kembali setelah browser ditutup, mixer otomatis mencoba menyambungkan kembali soundcard, kabel virtual, dan mikrofon yang sebelumnya aktif. Audio Off dan Mute tetap dihormati. Jika browser menahan pemutaran, klik **Aktifkan audio** sekali. Matikan audio sebelum menutup halaman jika tidak ingin mikrofon aktif kembali. Jika ID perangkat berubah, mixer mencoba mencocokkan nama perangkat yang unik. Jika perangkat belum tersedia atau izin ditolak, periksa **Routing** dan buka output setelah memeriksa level. Pilihan baru yang belum diterapkan tetap tersimpan di daftar perangkat. File lokal dan berbagi audio tab perlu dipilih ulang. Menghapus data situs menghapus pengaturan.
 
 Kontrol Play dan Pause muncul saat ada file lokal. Pada layar lebar, pilih MAIN LR atau AUX di samping master. Pada layar kecil gunakan menu bus di atas.
 
@@ -77,3 +77,10 @@ Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur 
 - OUT tunggal merata-ratakan sinyal kiri dan kanan sesudah PAN. Pasangan OUT mempertahankan stereo. Sinyal dengan tujuan sama dijumlahkan, jadi sisakan headroom.
 - Satu input multichannel bersama dan satu perangkat output aktif. Hingga 32 strip dan hingga 32 jalur perangkat sesuai laporan browser. Hanya port yang tersedia lewat Web Audio dan MediaDevices yang bisa dipilih. Jika hanya 2 OUT terlihat, tidak ada jalur 3–8 independen di konfigurasi itu. Nomor port dan urutan fisik perlu diverifikasi dengan perangkat asli.
 - Scenes menyimpan parameter lokal termasuk tujuan CUE dan matrix, tanpa file atau izin mikrofon. Audio diproses di perangkat. Latensi bergantung pada sistem dan browser.
+
+## Kontrol dan grafik Output
+
+- Arahkan kursor ke fader, knob, PAN atau slider lalu gulir roda mouse. Tahan Shift untuk langkah terkecil.
+- **Crossover** menampilkan respons filter dan spektrum setelah crossover. Geser titik HPF atau LPF saat filter aktif.
+- **PEQ 8** menampilkan delapan titik yang bisa digeser untuk mengubah frekuensi dan gain. Gulir roda mouse di atas titik untuk mengatur Q.
+- **GEQ 31** menampilkan LED per band setelah EQ, sebelum fader master. Skala kiri menunjukkan posisi gain ±12 dB dan level spektrum −60 hingga 0 dBFS. Klik dua kali fader untuk kembali ke 0 dB.
