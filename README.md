@@ -9,12 +9,30 @@ Mixer 16 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di
 3. Klik nama channel untuk mengganti label, mengatur gain, kompresor 4:1, EQ parametrik empat band, dan kiriman echo.
 4. Gunakan CH 09–16 untuk bank kedua. Geser area channel pada layar kecil.
 
-## Alur sinyal
+## Routing USB
 
-Input → Gain → PEQ → Compressor → Pan → Meter channel → Fader mix aktif → Master stereo → Analyzer → Output browser.
+1. Sambungkan interface, kecilkan volume amplifier dan gunakan headphone. Klik **Routing → Hubungkan input**. Izinkan akses mikrofon agar browser menampilkan nama perangkat. Jika perlu, pilih interface yang benar lalu hubungkan lagi.
+2. Pilih perangkat output, klik **Terapkan & reset port OUT**. Jika pemilih output dinonaktifkan, jadikan interface sebagai output sistem terlebih dahulu. Langkah ini mengatur ulang pemetaan output dan mengaktifkan mode **USB I/O**.
+3. Pada tabel channel, tetapkan IN dan tujuan setiap channel. **Input 1:1** memasangkan IN 1 ke CH 01, IN 2 ke CH 02, dan seterusnya. Tombol **Direct Out 1:1** melepas MAIN dan AUX dari port fisik dan mengirim tiap CH ke nomor OUT yang sama. Channel tanpa port disetel Off.
+4. Klik **Buka output** setelah memeriksa level. Nyalakan Audio jika belum aktif. Naikkan fader perlahan. Perubahan port di mode USB mematikan suara sementara.
+5. Saat selesai, klik **Lepas** pada bagian INPUT. Melepas satu channel saja tidak menutup input bersama. Tombol Audio Off menangguhkan pemrosesan tanpa melepas perangkat.
 
-- MAIN LR dan enam AUX memiliki level masing-masing. Memilih bus mengganti mix yang terdengar di satu output stereo. Tidak ada output fisik multichannel terpisah.
-- Solo, mute, EQ, gain dan pan channel berlaku untuk semua bus. Echo hanya untuk MAIN LR.
-- Gunakan **Lepas input** untuk menghentikan mikrofon. Tombol audio menangguhkan pemrosesan tanpa melepas perangkat.
-- Scenes menyimpan parameter lokal di browser. File audio dan izin mikrofon tidak disimpan dalam scene. Aplikasi tidak mengunggah audio.
-- Latensi bergantung perangkat dan browser. Pemutaran file secara bersamaan tidak menjamin sinkronisasi presisi sampel.
+### Contoh interface 4 input dan 8 output
+
+| Sumber | Tujuan |
+| --- | --- |
+| IN 1–4 | CH 01–04 |
+| MAIN LR | OUT 1/2 |
+| AUX 1–4 | OUT 3–6 |
+| CH 03 dan CH 04 | Direct OUT 7 dan OUT 8 |
+
+Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur dengan Direct Out 7 dan 8. CH 03 dan CH 04 keluar langsung tanpa masuk MAIN. Naikkan fader channel dan master untuk setiap AUX yang digunakan.
+
+### Alur dan batasan
+
+- **Stereo** memantau satu bus terpilih. **USB I/O** mengirim semua bus yang dipetakan sekaligus. Berpindah bus hanya mengubah fader, meter master dan analyzer yang ditampilkan.
+- Input → Gain → PEQ → Compressor → PAN → meter channel. Setiap bus memiliki fader kiriman dan master sendiri. Solo, mute channel, EQ dan PAN berlaku di semua bus.
+- **Direct Out** menggantikan tujuan MAIN dan mengikuti fader channel pada MAIN, tanpa master atau echo. Off di kolom OUTPUT hanya memutus MAIN dan Direct Out. Kiriman AUX tetap independen. Gunakan Mute semua untuk membisukan seluruh output.
+- OUT tunggal merata-ratakan sinyal kiri dan kanan sesudah PAN. Pasangan OUT mempertahankan stereo. Sinyal dengan tujuan sama dijumlahkan, jadi sisakan headroom.
+- Satu input multichannel bersama dan satu perangkat output aktif. Hingga 16 strip dan hingga 32 jalur perangkat sesuai laporan browser. Hanya port yang tersedia lewat Web Audio dan MediaDevices yang bisa dipilih. Jika hanya 2 OUT terlihat, tidak ada jalur 3–8 independen di konfigurasi itu. Nomor port dan urutan fisik perlu diverifikasi dengan perangkat asli.
+- Scenes menyimpan parameter lokal tanpa pemetaan hardware, file atau izin mikrofon. Audio diproses di perangkat. Latensi bergantung pada sistem dan browser.
