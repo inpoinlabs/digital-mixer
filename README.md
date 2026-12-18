@@ -36,7 +36,7 @@ Mixer memuat setelan dan scene 16 channel lama ke CH 01–16 dengan master terta
 - **Meters** dan **Analyzer** menampilkan level, reduksi gain, spektrum, spektrogram, fase dan perkiraan LUFS momentary. Untuk pengukuran terkalibrasi, verifikasi dengan meter referensi.
 - **Scenes** menyediakan 4 slot lokal, ekspor/impor JSON dan undo/redo parameter. Sesudah impor, periksa tujuan output dan level sebelum membuka suara.
 - **Studio** menyediakan generator sine, pink/white noise, layar penuh, pengunci kontrol, MIDI Learn untuk fader (CC) dan status mesin audio.
-- **Recorder** merekam input dan/atau MAIN sebagai WAV stereo PCM 16 bit dengan awal yang sama. Batas data 128 MiB per sesi atau 120 detik, mana yang tercapai dahulu. Unduh tiap WAV sebelum memuat ulang atau merekam lagi. Virtual soundcheck memutar trek input dari sesi terakhir.
+- **Recorder** merekam hingga 32 input dan MAIN LR ke WAV stereo terpisah dengan waktu mulai yang sama. Pilih PCM 16-bit, PCM 24-bit atau float 32-bit.
 
 Gunakan versi HTTPS dan periksa **Studio → AudioWorklet OK**. Setelah cache offline aktif, antarmuka bisa dibuka tanpa jaringan di profil yang sama. Izin perangkat dan ketersediaan input/output, MIDI dan instalasi PWA bergantung pada browser dan sistem operasi. Phantom power +48 V diatur pada perangkat audio. Uji pemetaan, latensi dan stabilitas dengan perangkat sebenarnya sebelum penggunaan live.
 
@@ -84,3 +84,16 @@ Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur 
 - **Crossover** menampilkan respons filter dan spektrum setelah crossover. Geser titik HPF atau LPF saat filter aktif.
 - **PEQ 8** menampilkan delapan titik yang bisa digeser untuk mengubah frekuensi dan gain. Gulir roda mouse di atas titik untuk mengatur Q.
 - **GEQ 31** menampilkan LED per band setelah EQ, sebelum fader master. Skala kiri menunjukkan posisi gain ±12 dB dan level spektrum −60 hingga 0 dBFS. Klik dua kali fader untuk kembali ke 0 dB.
+
+
+## Rekaman multitrack
+
+1. Atur input di Routing. Tekan **R** pada strip yang ingin direkam atau pilih trek di **Recorder**. MAIN LR dipilih pada penggunaan pertama. Pilihan trek, format dan titik input diingat di profil yang sama.
+2. Pilih **Pre-EQ** untuk sumber asli, **Post-EQ** setelah EQ sebelum dinamika, atau **Post-Fader** setelah PAN, mute dan fader MAIN tiap channel. Titik ini berlaku untuk semua input. Trek MAIN LR selalu setelah master.
+3. Untuk rekaman panjang pilih **Pilih folder SSD / HDD** dan izinkan penulisan di browser desktop yang mendukung pemilihan folder. Pilih ulang lokasi setelah membuka halaman baru. Periksa estimasi GB per jam. Pada 48 kHz, 33 trek stereo 24-bit memakai sekitar 34,2 GB per jam.
+4. Tekan **Record** dan periksa gelombang tiap trek. Biarkan halaman tetap terbuka dan komputer tetap aktif. Tekan **Stop & simpan take** dan tunggu konfirmasi sebelum mencabut drive.
+5. Buka **Mix.rpp** di REAPER dari subfolder sesi. MAIN LR dibisukan di proyek saat ada stem lain untuk menghindari penggandaan suara. Untuk Cubase impor segmen Broadcast WAV per trek pada sample rate sesi dan gunakan posisi waktu asal dari metadata BWF. Tidak ada file CPR khusus Cubase.
+
+Mode folder membagi setiap trek menjadi segmen hingga 60 detik, mengikuti ruang sementara yang tersedia. Tidak ada batas waktu tetap. Durasi bergantung pada kapasitas, izin, kuota browser dan kecepatan penulisan. Setiap segmen yang selesai sudah berupa WAV. Sambil merekam, browser menyimpan cadangan lokal bagian aktif sekitar tiap detik. Sesudah tab terputus, buka kembali situs dengan profil yang sama dan gunakan **Recorder → Pulihkan WAV + RPP**. Izinkan akses kembali ke folder asli. Bagian terakhir yang belum dicadangkan dapat hilang. Jangan hapus data situs sebelum pemulihan. Uji dengan perangkat asli sebelum acara.
+
+Mode RAM dibatasi 128 MiB atau 120 detik, mana yang tercapai dahulu. Virtual soundcheck memakai trek input di RAM. Unduh WAV dan Mix.rpp ke folder yang sama sebelum refresh atau merekam lagi. Mode ini tidak menyimpan cadangan audio.
