@@ -30,10 +30,30 @@ output{text-align:center;font:bold 15px monospace;color:#dfebf5;background:#1015
 aside{width:90px;justify-content:center;gap:12px}aside button{padding:15px 0;font-size:12px}#master{width:14%;min-width:130px;border-top:3px solid var(--a);text-align:center;padding-top:18px}#master .rail{margin:20px 0}#master .led{width:14px}
 footer{height:34px;font-size:12px;color:#b4bec8}small{color:#aebac6}dialog{background:#1c222a;border:1px solid #4c5866;border-radius:12px;width:min(510px,96vw);padding:20px}dialog::backdrop{background:#030609bb}dialog canvas{height:150px}dialog .row{margin:12px 0;flex-wrap:wrap}dialog input[type=range]{flex:3}dialog audio{width:100%}h2{margin:4px 0 18px;font-size:20px}p{color:#c5d1da;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:760px){header,nav,footer{padding:0 6px;gap:4px}strong{font-size:14px;margin:0}header button,nav button,select{padding:9px 6px;font-size:12px}header{height:50px}nav{height:46px}nav small,aside,header .active{display:none}main{height:calc(100dvh - 130px);padding:4px;gap:4px}#master{width:101px;min-width:101px;padding:5px}#master .rail{gap:2px}#master .led{width:8px}#bank{grid-template-columns:repeat(8,minmax(109px,1fr))}#power{order:-1}article{padding:5px}footer{font-size:11px}}
+dialog:has(#io){width:min(840px,97vw);max-height:93dvh;padding:16px}
+#io{font-size:13px;clear:both}
+#io p{margin:8px 0}
+#io select{width:100%;font-size:13px;text-overflow:ellipsis;padding:9px 5px}
+#io button{font-size:13px;padding:10px 8px}
+#io .rack{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#io .box{background:#10161d;border:1px solid #38434d;padding:12px;border-radius:8px;min-width:0}
+#io .box select{margin:10px 0}
+#io .map{display:grid;grid-template-columns: minmax(55px,1fr) minmax(85px,1.4fr) minmax(96px,1.6fr);align-items:center;gap:6px;padding:6px;border-bottom:1px solid #343e48}
+#io .map b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#io .flag{background:#233c42}
+#io .top{position:sticky;top:-16px;background:#1c222a;z-index:1;padding:6px 0;box-shadow:0 4px 5px #131921}
+#io .top .row{margin:0}
+#io .top button{min-width:max-content}
+#io .top p{margin:4px}
+#io h3{margin:15px 0 6px;font-size:14px}
+#io .pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+#io .pairs select{margin-top:5px}
+#io small{display:block;margin-top:6px;line-height:1.5}
+@media(max-width:600px){#io .rack{grid-template-columns:1fr;gap:6px}dialog:has(#io){padding:10px}#io .top{top:-10px}#io .map{padding:5px 0}#io .map select{font-size:12px}#io .top button{font-size:12px;padding:9px 5px}}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
-<nav><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button onclick="playAll()">▶︎ Play</button><button onclick="pauseAll()">II Pause</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
+<nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button onclick="playAll()">▶︎ Play</button><button onclick="pauseAll()">II Pause</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
 <main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
 <footer><em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
 <dialog id="panel"><button style="float:right" onclick="panel.close()">✕</button><section id="body"></section></dialog>
@@ -50,24 +70,46 @@ function meter(){let a=ctx.createAnalyser();a.fftSize=1024;a.data=new Float32Arr
 function init(){
  if(ctx)return;
  ctx=new AudioContext({latencyHint:'interactive'});
- const sum=ctx.createGain();sum.channelCountMode='explicit';sum.channelCount=2;
+ mixes=list(7,()=>{
+   const sum=ctx.createGain(),master=ctx.createGain();
+   sum.channelCountMode='explicit';sum.channelCount=2;master.gain.value=0;
+   sum.connect(master);return {sum,master}
+ });
+ const sum=mixes[0].sum;
  delay=ctx.createDelay(2);feedback=ctx.createGain();wet=ctx.createGain();
  delay.connect(feedback).connect(delay);delay.connect(wet).connect(sum);
  channels=list(16,i=>{
  let input=ctx.createGain(),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
  let comp=ctx.createDynamicsCompressor(),pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=ctx.createGain();
- last.connect(comp).connect(pan);pan.connect(a);pan.connect(gain).connect(sum);gain.connect(send).connect(delay);
- return {input,eq,comp,pan,a,gain,send};
+ last.connect(comp).connect(pan);pan.connect(a);pan.connect(gain);gain.gain.value=0;
+ let feeds=mixes.map(({sum},k)=>{
+   let f=ctx.createGain();f.gain.value=0;
+   (k?pan:gain).connect(f).connect(sum);return f
+ });
+ feeds[0].connect(send).connect(delay);
+ return {input,eq,comp,pan,a,gain,send,feeds};
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
- sum.connect(outs).connect(an).connect(ctx.destination);
+ outs.gain.value=1;outs.connect(an);wire();
  let split=ctx.createChannelSplitter(2);outs.connect(split);meters=list(2,i=>{let a=meter();split.connect(a,i);return a});
- ctx.onstatechange=statusUI;sync();statusUI();tick();
+ ctx.onstatechange=statusUI;
+ ctx.addEventListener('sinkchange',()=>{
+   if(!busy&&fixed){silence(true);messageIO('Output sistem berubah. Terapkan ulang perangkat.')}
+ });
+ navigator.mediaDevices?.addEventListener('devicechange',async()=>{
+   if(busy||!fixed)return;
+   try{
+     let dev=await navigator.mediaDevices.enumerateDevices();
+     if(capacity()!==countOut||(ctx.sinkId&&!dev.some(d=>d.deviceId===ctx.sinkId))){
+       silence(true);messageIO('Output berubah. Terapkan ulang perangkat sebelum membuka output.')
+     }
+   }catch{silence(true)}
+ });sync();statusUI();tick();
 }
 function statusUI(){
  let on=ctx?.state==='running';$('power').textContent=on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
- if(ctx)$('rate').textContent=ctx.sampleRate/1000+' kHz • STEREO';
+ if(ctx)$('rate').textContent=ctx.sampleRate/1000+' kHz • '+(fixed?countOut+' OUT'+(quiet?' • MUTED':''):'STEREO');
 }
 async function enable(){init();await ctx.resume();statusUI()}
 async function togglePower(){if(ctx?.state==='running'){pauseAll();await ctx.suspend()}else await enable()}
@@ -79,10 +121,13 @@ function sync(){
  let c=state.ch[i];param(n.input.gain,db(c.trim));param(n.pan.pan,c.pan/100);
  n.eq.forEach((e,k)=>{let [f,g,q]=c.eq[k];param(e.frequency,f);param(e.gain,g);param(e.Q,q)});
  param(n.comp.threshold,c.comp);param(n.comp.ratio,c.comp<0?4:1);
- param(n.gain.gain,c.mute||solo&&!c.solo?0:db(c.vol[bus]));param(n.send.gain,bus?0:c.send/100)
+ let pass=!c.mute&&(!solo||c.solo);
+ param(n.gain.gain,pass?db(c.vol[0]):0);
+ n.feeds.forEach((f,k)=>param(f.gain,k?(pass?db(c.vol[k]):0):Number(!fixed||direct[i]==='main')));
+ param(n.send.gain,c.send/100)
  });
- param(delay.delayTime,state.time/1000);param(feedback.gain,state.repeat/100);param(wet.gain,bus?0:state.ret/100);
- let m=state.main[bus];param(outs.gain,m.mute?0:db(m.vol))
+ param(delay.delayTime,state.time/1000);param(feedback.gain,state.repeat/100);param(wet.gain,state.ret/100);
+ state.main.forEach((m,k)=>param(mixes[k].master.gain,m.mute?0:db(m.vol)))
 }
 function led(a,id){
  let el=$(id);if(!el)return;a.getFloatTimeDomainData(a.data);let p=0;
@@ -105,25 +150,26 @@ function draw(i,canvas){
  line.forEach((y,x)=>g.lineTo(x,h/2-y*h/36));g.stroke()
 }
 function page(n){start=n;$('bank').scrollLeft=0;render()}
-function setBus(n){bus=n;sync();render()}
+function setBus(n){bus=n;if(ctx)monitor();sync();render()}
 function render(){
- $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(bus?' • Monitor':'');
+ $('muted').hidden=!quiet;
+ $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
- $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${title(i)} · EQ</button></article>`}).join('');
+ $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
  for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
-function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>MAIN LR dan enam AUX adalah mix virtual. Memilih bus akan mengganti audio yang terdengar pada satu output stereo. Solo dan mute berlaku untuk semua bus.</p>')}
+function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
 function clearInput(i){
- let n=channels[i];if(!n)return;n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
+ let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
  n.node=n.audio=n.stream=null;render()
 }
 function source(i){
- show(title(i)+' • Input',`<p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div><p>Gunakan headphone sebelum mengaktifkan mikrofon.</p><div class="row"><button onclick="mic(${i},this)">Aktifkan mic</button><button onclick="clearInput(${i});panel.close()">Lepas input</button></div>`);
+ show(title(i)+' • Input',`<button onclick="routing(${i})">USB • Routing</button><p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div>${channels[i]?.port?'<p>USB IN '+channels[i].port+' • Lepas semua perangkat melalui Routing.</p>':''}<p>Gunakan headphone sebelum mengaktifkan mikrofon.</p><div class="row"><button onclick="mic(${i},this)">Aktifkan mic</button><button onclick="clearInput(${i});panel.close()">Lepas input</button></div>`);
  let n=channels[i];if(n?.audio){$('fileName').textContent=n.file;$('player').append(n.audio)}
 }
 async function loadFile(i,file){
@@ -139,7 +185,194 @@ async function mic(i,b){
 }
 async function playAll(){await enable();for(let n of channels)if(n.audio)n.audio.play().catch(()=>alert('File gagal diputar'))}
 function pauseAll(){channels.forEach(n=>n.audio?.pause())}
-function routing(){show('Routing • Stereo',list(16,i=>`<div class="row"><b>${title(i)}</b><button onclick="source(${i})">${channels[i]?.stream?'Mic':channels[i]?.audio?'File':'+ Input'}</button><button onclick="edit(${i})">Edit</button></div>`).join(''))}
+// The selected bus feeds the display. Fixed hardware sends never follow the display.
+let mixes=[],fixed=false,quiet=false,rack=null,countOut=2,router=null,watch=null;
+let direct=Array(16).fill('main'),patch=defaults(2),devices=[],busy=false;
+function defaults(n){return [n>1?'1+2':'1',...list(6,k=>k+3<=n?String(k+3):'off')]}
+function capacity(){return Math.max(1,Math.min(32,ctx.destination.maxChannelCount||ctx.destination.channelCount||2))}
+function monitor(){
+ if(watch)watch.disconnect(outs);
+ watch=mixes[bus].master;watch.connect(outs)
+}
+// A mono port receives the average of L and R. A pair retains stereo separation.
+function routeNode(node,target,merger){
+ if(target==='off'||target==='main')return;
+ let pins=target.split('+').map(x=>Number(x)-1);
+ if(pins.some(x=>!Number.isInteger(x)||x<0||x>=merger.numberOfInputs))return;
+ let tap=pins.length===2?ctx.createChannelSplitter(2):ctx.createGain();
+ if(pins.length===1){tap.channelCount=1;tap.channelCountMode='explicit';tap.channelInterpretation='speakers'}
+ node.connect(tap);pins.forEach((p,k)=>tap.connect(merger,k,p));
+ router.taps.push([node,tap])
+}
+function disconnectRouter(){
+ if(!router)return;
+ router.gate.disconnect();router.merger.disconnect();
+ for(let [node,tap] of router.taps){node.disconnect(tap);tap.disconnect()}
+ router=null
+}
+function wire(){
+ disconnectRouter();monitor();
+ let d=ctx.destination,N=fixed?countOut:Math.min(2,capacity());
+ try{d.channelCount=N;d.channelInterpretation='discrete'}
+ catch(e){if(fixed){fixed=false;wire();throw e}}
+ let merger=ctx.createChannelMerger(N),gate=ctx.createGain();
+ gate.channelCount=N;gate.channelCountMode='explicit';gate.channelInterpretation='discrete';
+ gate.gain.value=0;router={merger,gate,taps:[]};
+ if(fixed){
+   mixes.forEach((m,k)=>routeNode(m.master,patch[k],merger));
+   channels.forEach((c,i)=>routeNode(c.gain,direct[i],merger))
+ }else routeNode(outs,N===1?'1':'1+2',merger);
+ merger.connect(gate).connect(d);
+ param(gate.gain,quiet?0:1);sync();statusUI();render()
+}
+function silence(v){
+ if(!v&&fixed&&capacity()!==countOut){messageIO('Jumlah port berubah. Klik Terapkan & reset port OUT.');return}
+ quiet=v;param(router.gate.gain,v?0:1);statusUI();render();indicate()
+}
+function indicate(){
+ if(!$('io'))return;
+ $('monitorMode').className=fixed?'':'on';$('portMode').className=fixed?'on':'';
+ $('stopOut').className=quiet?'mute on':'mute';$('stopOut').textContent=quiet?'Buka output':'Mute semua';
+ $('outState').textContent=(fixed?'USB • '+countOut+' OUT':'Stereo • Monitor '+labels[bus])+(quiet?' • Semua output di-mute':'');
+}
+function messageIO(s){if($('notice'))$('notice').textContent=s}
+function changeMode(v){
+ if(busy)return;
+ fixed=v;quiet=true;
+ try{wire();messageIO('Periksa pemetaan dan volume, lalu klik Buka output.')}
+ catch(e){messageIO('Mode multichannel ditolak. Kembali ke monitor stereo.')}
+ indicate()
+}
+function repatch(){
+ if(!fixed)return;
+ quiet=true;wire();indicate();messageIO('Pemetaan berubah. Periksa level sebelum membuka output.')
+}
+function releaseRack(){
+ if(!rack)return;
+ channels.forEach((n,i)=>{if(n.port)clearInput(i)});
+ rack.split.disconnect();rack.src.disconnect();rack.stream.getTracks().forEach(t=>t.stop());rack=null
+}
+function assign(i,p){
+ if(p&&(!rack||p>rack.size))return;
+ clearInput(i);
+ if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].input,p-1,0);channels[i].port=p}
+ render()
+}
+function useRack(stream){
+ let track=stream.getAudioTracks()[0],size=Math.min(32,track.getSettings().channelCount||1);
+ let src=ctx.createMediaStreamSource(stream),split=ctx.createChannelSplitter(size);
+ src.connect(split);releaseRack();rack={stream,src,split,size,label:track.label,id:track.getSettings().deviceId};
+ track.onended=()=>{
+  if(rack?.stream!==stream)return;
+  silence(true);releaseRack();refreshIO();messageIO('Input terputus. Hubungkan ulang perangkat.')
+ }
+}
+const rawCapture={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+async function openInput(){
+ let id=$('inDev').value,s;
+ try{
+  await enable();
+  let audio={...rawCapture,channelCount:{ideal:32}};
+  if(id)audio.deviceId={exact:id};
+  try{s=await navigator.mediaDevices.getUserMedia({audio})}
+  catch(e){if(!['OverconstrainedError','NotReadableError'].includes(e.name))throw e;delete audio.channelCount;s=await navigator.mediaDevices.getUserMedia({audio})}
+  if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
+  silence(true);useRack(s);s=null;
+  await scan();refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
+ }catch(e){s?.getTracks().forEach(t=>t.stop());messageIO('Gagal membuka input ('+e.name+'). Periksa izin, perangkat, dan aplikasi lain.')}
+}
+async function openOutput(){
+ let id=$('outDev').value;silence(true);
+ try{
+  if(ctx.setSinkId)await ctx.setSinkId(id);
+  countOut=capacity();patch=defaults(countOut);direct.fill('main');fixed=true;
+  wire();messageIO('Output siap. Periksa pemetaan sebelum klik Buka output.')
+ }catch(e){
+  fixed=false;countOut=capacity();patch=defaults(countOut);direct.fill('main');wire();messageIO('Output ditolak ('+e.name+'). Pilih output sistem dan coba lagi.')
+ }
+ refreshIO()
+}
+async function lockIO(fn){
+ if(busy)return;busy=true;
+ let items=[...document.querySelectorAll('#io button,#io select')];items.forEach(b=>b.disabled=true);
+ try{await fn()}finally{busy=false;items.forEach(b=>b.disabled=false);refreshIO()}
+}
+function deviceList(el,kind,selected){
+ let prev=selected??el.value;el.replaceChildren(new Option('Default sistem',''));
+ for(let d of devices.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default')){
+   el.add(new Option(d.label||'Audio '+el.length,d.deviceId))
+ }
+ if([...el.options].some(o=>o.value===prev))el.value=prev
+}
+async function scan(){
+ try{devices=await navigator.mediaDevices.enumerateDevices()}
+ catch(e){messageIO('Daftar perangkat tidak tersedia. Gunakan HTTPS dan izinkan akses mikrofon.')}
+ if(!$('io'))return;
+ deviceList($('inDev'),'audioinput',rack?.id);
+ deviceList($('outDev'),'audiooutput',ctx.sinkId||'');
+ $('outDev').disabled=!ctx.setSinkId
+}
+function pick(label,options,val,handler){
+ let el=document.createElement('select');el.setAttribute('aria-label',label);
+ for(let [key,text] of options)el.add(new Option(text,key));
+ el.value=val;el.onchange=()=>handler(el.value);return el
+}
+function refreshIO(){
+ if(!$('io'))return;
+ indicate();$('outDev').disabled=!ctx.setSinkId;
+ $('inStatus').textContent=rack?rack.label+' • '+rack.size+' IN':'Belum terhubung';
+ $('detach').disabled=$('matchIn').disabled=!rack;
+ $('outStatus').textContent=(ctx.setSinkId?'':'Pilih output di sistem. ')+countOut+' OUT terdeteksi'+(countOut<=2?' • Browser hanya menyediakan '+countOut+' jalur.':'');
+ let ports=[['off','Off'],...list(countOut,i=>[String(i+1),'OUT '+(i+1)]),...list(Math.floor(countOut/2),i=>[(2*i+1)+'+'+(2*i+2),'OUT '+(2*i+1)+'/'+(2*i+2)])];
+ $('busPatch').replaceChildren();
+ labels.forEach((l,k)=>{
+   let box=document.createElement('label');box.textContent=l;
+   box.append(pick(l+' output',ports,patch[k],v=>{patch[k]=v;repatch()}));$('busPatch').append(box)
+ });
+ $('mapRows').replaceChildren();
+ channels.forEach((n,i)=>{
+  let row=document.createElement('div');row.className='map';row.id='map'+i;
+  let b=document.createElement('b');b.textContent=nameOf(i);b.title=title(i);row.append(b);
+  let opts=[['0','Off'],...list(rack?.size||0,k=>[String(k+1),'IN '+(k+1)])];
+  if(n.stream||n.audio)opts.unshift(['local',n.audio?'File':'Mic']);
+  opts.push(['more','File / Mic…']);
+  row.append(pick(title(i)+' input',opts,n.port?String(n.port):n.stream||n.audio?'local':'0',v=>{
+    if(v==='more'){source(i);return}
+    if(v==='local')return;
+    silence(true);assign(i,+v);refreshIO();messageIO('Input berubah. Klik Buka output setelah memeriksa level.')
+  }),pick(title(i)+' output',[['main','MAIN LR'],...ports],direct[i],v=>{direct[i]=v;repatch();render()}));
+  $('mapRows').append(row)
+ })
+}
+function mapInputs(){
+ if(!rack)return;
+ const n=Math.min(16,rack.size);
+ if(channels.slice(0,n).some(c=>c.audio||c.stream)&&!confirm('Ganti file dan mikrofon pada '+n+' channel pertama dengan input soundcard?'))return;
+ silence(true);for(let i=0;i<n;i++)assign(i,i+1);
+ refreshIO();messageIO(n+' input dipasangkan. Periksa level sebelum membuka output.')
+}
+function mapOutputs(){
+ if(!confirm('Gunakan Direct Out 1:1? MAIN dan AUX akan dilepas dari port. Channel tanpa port akan disetel Off.'))return;
+ direct=list(16,i=>i<countOut?String(i+1):'off');
+ patch.fill('off');changeMode(true);refreshIO()
+}
+function routing(i){
+ if(busy)return;init();if(!fixed&&capacity()!==countOut){countOut=capacity();patch=defaults(countOut);direct.fill('main')}
+ show('Routing • USB audio',`<div id="io">
+ <div class="top"><div class="row"><button id="monitorMode" onclick="changeMode(false)">Stereo</button><button id="portMode" onclick="changeMode(true)">USB I/O</button><button id="stopOut" onclick="silence(!quiet)">Mute semua</button></div>
+ <p><em id="outState"></em></p><small id="notice" role="status">Gunakan headphone. Perubahan port akan mematikan output sementara.</small></div>
+ <p>Sambungkan soundcard, izinkan akses mikrofon, lalu pilih perangkat. <button onclick="lockIO(scan)">Pindai ulang</button></p>
+ <div class="rack"><div class="box"><em>01　INPUT</em><select aria-label="Perangkat input" id="inDev"></select>
+ <button onclick="lockIO(openInput)">Hubungkan input</button> <button id="detach" onclick="silence(true);releaseRack();refreshIO()">Lepas</button><small id="inStatus"></small></div>
+ <div class="box"><em>02　OUTPUT</em><select aria-label="Perangkat output" id="outDev"></select><button onclick="lockIO(openOutput)">Terapkan & reset port OUT</button><small id="outStatus"></small></div></div>
+ <h3>03　Bus → Output</h3><div class="pairs" id="busPatch"></div>
+ <h3>04　Channel → Port</h3><p>Di mode USB I/O, memilih OUT menggantikan MAIN LR untuk channel itu. Direct Out mengikuti fader CH pada MAIN, tanpa master atau echo. AUX tetap independen. Port yang sama akan menjumlahkan sinyal.</p>
+ <div class="row"><button id="matchIn" onclick="mapInputs()">Input 1:1</button><button onclick="mapOutputs()">Direct Out 1:1</button></div>
+ <div class="map"><em>CH</em><em>INPUT</em><em>OUTPUT</em></div><div id="mapRows"></div></div>`);
+ refreshIO();scan();$('panel').scrollTop=0;
+ if(Number.isInteger(i)){let r=$('map'+i);r.classList.add('flag');r.scrollIntoView({block:'center'})}
+}
+
 function slider(label,min,max,v,fn,step=1){
  let row=document.createElement('label');row.className='row';row.innerHTML=`<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><output>${v}</output>`;
  row.children[1].oninput=e=>{row.lastChild.textContent=e.target.value;fn(+e.target.value);sync()};$('body').append(row)
@@ -158,10 +391,10 @@ function spectrum(){init();show('Analyzer • '+labels[bus],'<canvas id="fft"></
  let c=$('fft'),g=c.getContext('2d'),data=new Float32Array(an.frequencyBinCount);c.width=800;c.height=300;
  function paint(){if(!$('panel').open||!c.isConnected)return;an.getFloatFrequencyData(data);g.clearRect(0,0,800,300);g.fillStyle='#38e5d2';
  for(let x=0;x<800;x+=4){let y=Math.max(0,90+data[Math.round(20*1000**(x/800)*an.fftSize/ctx.sampleRate)])*300/90;g.fillRect(x,300,3,-y)}frame=requestAnimationFrame(paint)}paint()}
-function scenes(){show('Scenes','<p>Simpan pengaturan di browser ini. File dan mikrofon tidak ikut disimpan.</p>');
+function scenes(){show('Scenes','<p>Simpan pengaturan di browser ini. Input, perangkat dan pemetaan port USB tidak ikut disimpan.</p>');
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
  row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();state=JSON.parse(localStorage.getItem(key));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
- let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();start=0;setBus(0);$('panel').close()}};$('body').append(b)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);$('panel').close()}};$('body').append(b)}
 $('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
 </script></html>
