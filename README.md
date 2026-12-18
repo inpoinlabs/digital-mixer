@@ -110,8 +110,8 @@ Mode RAM dibatasi 128 MiB atau 120 detik, mana yang tercapai dahulu. Virtual sou
 
 Pengaturan performa disimpan di browser. Saat pertama dipakai Low Latency, Performance Mode, Auto DSP Bypass, Adaptive Buffer dan GPU Analyzer aktif. Screen Wake Lock bersifat opsional.
 
-- **Low Latency** meminta mode interaktif dan target input 5 ms pada perangkat yang mendukungnya. Mematikan opsi ini memilih mode balanced dengan target input 25 ms. Setelah mengganti mode, selesaikan rekaman, simpan take RAM dan muat ulang halaman. Browser, sistem operasi dan driver menentukan latensi aktual.
-- **Performance Mode** mengurangi frekuensi tampilan meter, FFT dan grafik. Meter di belakang dialog dihentikan sementara. Pemrosesan audio tetap berjalan. Matikan untuk resolusi spektrum rendah yang lebih rinci.
+- **Mode audio** memiliki tiga pilihan. Low Latency meminta buffer interaktif dan target input 2,66 ms. Ultra Low meminta buffer keluaran dan input 2,66 ms secara eksplisit. Mode eksperimental ini dapat meningkatkan dropout. Balanced meminta buffer keluaran 20 ms dan target input 25 ms. Semua nilai tersebut adalah permintaan ke browser. Setelah mengganti mode, selesaikan rekaman, simpan take RAM dan muat ulang halaman. Browser, sistem operasi dan driver menentukan latensi aktual.
+- **Performance Mode** mengurangi frekuensi tampilan meter, FFT dan grafik. Jika terdeteksi dropout, beban grafik berkurang lagi selama 15 detik. Meter di belakang dialog dihentikan sementara. Pemrosesan audio tetap berjalan. Matikan untuk resolusi spektrum rendah yang lebih rinci.
 - **Auto DSP Bypass** melewati EQ channel yang datar, band PEQ output 0 dB dan efek yang tidak terdengar. Limiter aktif tetap bekerja. Meter peak dan limiter stereo Peak tanpa dinamika lain menggunakan WebAssembly bila tersedia, dengan jalur JavaScript sebagai cadangan.
 - **Adaptive Buffer** mengatur jumlah audio yang dibaca lebih awal dari SSD saat Virtual Soundcheck. Besarnya menyesuaikan waktu baca dan jumlah channel. Input mikrofon live tidak melewati buffer SSD. Jika pembacaan terlambat, mixer mencoba menjadwalkan ulang dua kali. Jika tetap gagal, soundcheck berhenti dan input live kembali.
 - **GPU Analyzer** menggunakan WebGL 2 untuk batang RTA pada Analyzer dan Output. Canvas 2D tersedia sebagai cadangan. Akselerasi fisik bergantung pada browser dan driver grafis.
@@ -122,3 +122,11 @@ Pengaturan performa disimpan di browser. Saat pertama dipakai Low Latency, Perfo
 CPU UI memperkirakan porsi waktu untuk kontrol, sinkronisasi parameter dan pembaruan tampilan yang diukur. DSP Worklet memperkirakan porsi waktu audio yang digunakan callback mixer dari jam lokal. Keduanya tidak mencakup seluruh CPU komputer, node audio bawaan, atau beban driver. Dropout audio menghitung kejadian underrun yang dilaporkan browser. Putus SSD menghitung keterlambatan jadwal soundcheck. Tanda — berarti statistik tidak tersedia. Reset counter memulai hitungan lokal baru.
 
 Base latency dan Output latency hanya menggambarkan sisi keluaran. Untuk mengukur jalur pulang-pergi, putar musik melalui OUT 1 dan kembalikan ke channel input khusus melalui loopback perangkat. Matikan direct monitoring, aktifkan Mute di channel return dan pastikan Solo mati. Di Studio buka **Ukur latency pulang-pergi**, pilih channel itu lalu klik **Ukur loopback**. Mixer mencocokkan sinyal tanpa mengirim nada tambahan. Pengukuran memerlukan sinyal yang cukup bervariasi dan hanya mencari jeda hingga 500 ms. Sinyal hening atau periodik dapat ditolak. Uji dengan perangkat dan jumlah channel sebenarnya sebelum acara.
+
+
+### Uji 32 channel di PC
+
+1. Pilih **Studio → Audio • Performance → Mode audio**. Mulai dengan Low Latency. Setelah mengganti mode, amankan rekaman sebelum refresh.
+2. Jalankan sumber audio di setiap channel dan aktifkan pemrosesan yang akan dipakai. Klik **Uji 60 detik**, tutup panel dan gunakan mixer seperti biasa. Pertahankan tab aktif. Uji ini tidak mengeluarkan nada tambahan atau mengubah level.
+3. Kembali ke Studio. Periksa rentang jumlah channel yang memiliki sinyal pre-fader, jumlah underrun dan estimasi latensi keluaran browser. Jumlah channel disampel sekitar sekali per detik dengan ambang −80 dBFS. Uji tidak menghapus counter utama dan tidak menghitung dropout sebelum dimulai.
+4. Jika uji stabil, coba Ultra Low dan bandingkan dengan kondisi yang sama. Gunakan Low Latency atau Balanced bila angka dropout meningkat. Latensi output bukan hasil pengukuran pulang-pergi. Verifikasi loopback dan lakukan uji sepanjang durasi acara sebelum penggunaan live.

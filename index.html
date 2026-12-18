@@ -547,7 +547,8 @@ const db=x=>x<=-61?0:10**(x/20), fmt=x=>x<=-61?'−∞ dB':x.toFixed(1)+' dB';
 function meter(){let a=ctx.createAnalyser();a.fftSize=1024;a.data=new Float32Array(1024);return a}
 function init(){
  if(ctx)return;
- runtime.low=perfOpts.low;ctx=new AudioContext({latencyHint:runtime.low?'interactive':'balanced'});
+ runtime.low=perfOpts.low;runtime.fast=perfOpts.fast&&runtime.low;
+ ctx=new AudioContext({latencyHint:runtime.fast?0.00266:runtime.low?'interactive':0.020});
  mixes=list(7,()=>{
    const sum=ctx.createGain(),master=ctx.createGain();
    sum.channelCountMode='explicit';sum.channelCount=2;return outputChain(sum,master)
@@ -557,14 +558,14 @@ function init(){
  delay.connect(feedback).connect(delay);delay.connect(wet).connect(sum);
  channels=list(32,i=>{
  const live=ctx.createGain();let input=live.connect(ctx.createGain()),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
- let comp=ctx.createDynamicsCompressor(),pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=ctx.createGain();
+ let pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=null;
  const postEQ=last.connect(ctx.createGain()),chain=inputChain(input,eq[0],postEQ,pan);pan.connect(a);pan.connect(gain);gain.gain.value=0;
  let feeds=mixes.map(({sum},k)=>{
-   let f=ctx.createGain();f.gain.value=0;
-   (k?pan:gain).connect(f).connect(sum);return f
+   if(k)return sendRoute(pan,sum);
+   const f=gainNode(0);gain.connect(f).connect(sum);return f
  });
- feeds[0].connect(send).connect(delay);
- return {...chain,postEQ,eqOff:false,live,input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(postEQ)};
+ send=sendRoute(feeds[0],delay);
+ return {...chain,postEQ,eqOff:false,live,input,eq,pan,a,gain,send,feeds,rta:null};
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
@@ -688,7 +689,7 @@ function channelBypass(n,cfg){
  }else{
   out.disconnect(n.postEQ);out.connect(n.eq[0]);n.eq[3].connect(n.postEQ)
  }
- n.eqOff=off
+ n.filters.to=off?n.postEQ:n.eq[0];n.eqOff=off
 }
 function syncAudio(){
  changed();
@@ -698,7 +699,7 @@ function syncAudio(){
  let c=state.ch[i];param(n.input.gain,db(c.trim));param(n.pan.pan,c.pan/100);
  const cfg=filterSettings(c);channelBypass(n,cfg);n.eq.forEach((e,k)=>{let [f,g,q,type='peaking']=cfg[k];if(e.type!==type)e.type=type;param(e.frequency,f);param(e.gain,g);param(e.Q,q)});
  channelSync(n,c,i,solo);
- param(n.send.gain,c.send/100)
+ setRoute(n.send,c.send/100)
  });
  param(delay.delayTime,state.time/1000);param(feedback.gain,state.repeat/100);param(wet.gain,state.ret/100);
  syncPro()
@@ -714,10 +715,10 @@ function led(a,id){
 function spectrumTap(last){
  const split=ctx.createChannelSplitter(2);
  last.connect(split);
- return list(2,k=>{
-  const a=ctx.createAnalyser();a.fftSize=4096;a.smoothingTimeConstant=.55;
+ const pair=list(2,k=>{
+  const a=ctx.createAnalyser();a.fftSize=perfOpts.eco?2048:4096;a.smoothingTimeConstant=.55;
   split.connect(a,k);return {node:a,bins:new Float32Array(a.frequencyBinCount)}
- })
+ });pair.detach=()=>{last.disconnect(split);split.disconnect()};return pair
 }
 function paintSpectrum(canvas,i,live){
  const view=canvas?.view;
@@ -725,7 +726,7 @@ function paintSpectrum(canvas,i,live){
  const {base,x,y,width,height,big,ratio,levels,edges}=view;
  const g=canvas.getContext('2d');
  g.clearRect(0,0,canvas.width,canvas.height);
- if(live){
+ if(live&&channels[i]?.rta){
   const [left,right]=channels[i].rta;
   const step=ctx.sampleRate/left.node.fftSize;
   if(view.binHz!==step){
@@ -755,9 +756,17 @@ function paintSpectrum(canvas,i,live){
 function refreshSpectra(){
  if(document.hidden)return;
  const detail=$('panel').open&&$('large');
- for(const i of visibleInputs()){
-  const c=channels[i],mini=$('eq'+i),large=detail&&+detail.dataset.channel===i?detail:null;
+ const visible=visibleInputs();
+ for(let i=0;i<channels.length;i++){
+  const c=channels[i];
+  if(!visible.includes(i)&&!(detail&&+detail.dataset.channel===i)){
+   if(c.rta){c.rta.detach();c.rta=null}
+   continue
+  }
+  const mini=$('eq'+i),large=detail&&+detail.dataset.channel===i?detail:null;
   const active=ctx.state==='running'&&(virtual.some(v=>v.i===i)||c.port||c.stream?.active||c.audio&&!c.audio.paused);
+  if(active&&!c.rta)c.rta=spectrumTap(c.postEQ);
+  if(!active&&c.rta){c.rta.detach();c.rta=null}
   if(active)for(const side of c.rta)side.node.getFloatFrequencyData(side.bins);
   if(active||mini?.view?.live)paintSpectrum(mini,i,!!active);
   if(active||large?.view?.live)paintSpectrum(large,i,!!active)
@@ -796,7 +805,7 @@ function setupPan(i){
 // Two planar float32 channels start at 0 and 4096. Gain is linked, with
 // instantaneous attack and a one-pole release, identical to Strip Peak mode.
 const engineKey='inpoinlabs.mixer.engine.v1';
-const perfOpts={low:true,eco:true,bypass:true,adaptive:true,gl:true,wake:false};
+const perfOpts={low:true,fast:false,eco:true,bypass:true,adaptive:true,gl:true,wake:false};
 try{
  const saved=JSON.parse(localStorage.getItem(engineKey));
  for(const k in perfOpts)if(typeof saved?.[k]==='boolean')perfOpts[k]=saved[k]
@@ -835,10 +844,17 @@ function visualTick(){
  const now=performance.now();
  if(!runtime.stamp)runtime.stamp=now;
  if(now-runtime.stamp>=1000){
-  runtime.cpu=Math.min(100,100*runtime.ui/(now-runtime.stamp));runtime.ui=0;runtime.stamp=now
+  runtime.cpu=Math.min(100,100*runtime.ui/(now-runtime.stamp));runtime.ui=0;runtime.stamp=now;
+  if(stability)checkLive();
+  const drops=readDrops();
+  if(drops!=null&&drops>runtime.lastDrops)runtime.easeUntil=now+15000;
+  runtime.lastDrops=drops
  }
  if(!document.hidden&&ctx.state==='running'){
-  if(!$('panel').open||$('large'))refreshSpectra();
+  const ease=perfOpts.eco&&runtime.easeUntil>now;
+  if((!$('panel').open||$('large'))&&(!ease||!runtime.lastSpectrum||now-runtime.lastSpectrum>=210)){
+   runtime.lastSpectrum=now;refreshSpectra()
+  }
   if(!$('panel').open||!perfOpts.eco){
    for(const i of visibleInputs())led(channels[i].a,'l'+i);
    meters.forEach((a,i)=>led(a,'m'+i))
@@ -849,7 +865,7 @@ function visualTick(){
 }
 function tick(){
  try{counted(visualTick)}
- finally{setTimeout(tick,document.hidden?750:ctx.state!=='running'?180:perfOpts.eco?74:40)}
+ finally{setTimeout(tick,document.hidden?750:ctx.state!=='running'?180:perfOpts.eco?(runtime.easeUntil>performance.now()?105:74):40)}
 }
 function secondsAhead(s){
  return s?.rows&&!s.paused?Math.max(0,(s.next-checkPosition(s))/s.rate):0
@@ -862,16 +878,67 @@ function adaptPlayback(s,ms){
   s.goal=Math.min(max,s.goal+2);s.good=0
  }else if(++s.good>=20){s.goal=Math.max(3,s.goal-1);s.good=0}
 }
+let stability=null,lastStability='';
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stability)checkLive()});
+function checkLive(){
+ const a=stability;
+ if(!a)return;
+ const elapsed=(performance.now()-a.start)/1000,events=readDrops();
+ if(document.hidden||ctx.state!=='running'||events==null||events<a.count||ctx.sinkId!==a.sink){
+  lastStability='Uji terhenti. Pertahankan tab aktif, audio menyala dan output tetap.';stability=null;return
+ }
+ let signal=0;
+ for(const n of channels){
+  n.a.getFloatTimeDomainData(n.a.data);
+  for(let k=0;k<n.a.data.length;k++)if(Math.abs(n.a.data[k])>.0001){signal++;break}
+ }
+ a.min=Math.min(a.min,signal);a.max=Math.max(a.max,signal);
+ const drops=events-a.count;
+ const latency=ctx.outputLatency>0?' • output '+(ctx.outputLatency*1000).toFixed(1)+' ms':'';
+ const done=elapsed>=60;
+ lastStability=(done?'Selesai':Math.floor(elapsed)+' / 60 dtk')+' • sinyal '+(a.min===a.max?a.max:a.min+'–'+a.max)+'/32 • '+drops+' dropout'+latency;
+ if(done){
+  stability=null;
+  if(drops&&runtime.fast)lastStability+=' • Coba Low Latency.';
+  else if(drops)lastStability+=runtime.low?' • Coba Balanced atau kurangi efek.':' • Kurangi beban efek atau perangkat lain.';
+  if(a.min<32)lastStability+=' • Sinyal tidak selalu terdeteksi di semua channel.';
+  if(!$('panel').open)warn(lastStability)
+ }
+}
+function stabilityPanel(b){
+ const box=line(b),button=action(box,'Uji 60 detik',()=>{
+  if(stability){stability=null;lastStability='Uji dibatalkan.';return}
+  if(ctx.state!=='running')return warn('Aktifkan audio dan jalankan input terlebih dahulu.');
+  const count=readDrops();
+  if(count==null)return warn('Browser ini tidak melaporkan dropout.');
+  stability={count,start:performance.now(),min:32,max:0,sink:ctx.sinkId};checkLive()
+ });
+ const msg=elem('span',box);msg.style.flex='1 1 260px';
+ return ()=>{
+  button.textContent=stability?'Batalkan uji':'Uji 60 detik';
+  msg.textContent=lastStability||'Putar sinyal pada 32 channel. Uji pasif ini tidak menambah suara. Tutup panel untuk mixing dan lihat hasilnya di sini.'
+ }
+}
+function selectLatency(b){
+ const current=()=>!perfOpts.low?2:perfOpts.fast?1:0;
+ const modeControl=choose(b,'Mode audio',['Low Latency','Ultra Low • eksperimental','Balanced'],current(),i=>{
+  perfOpts.low=i!==2;perfOpts.fast=i===1;
+  try{localStorage.setItem(engineKey,JSON.stringify(perfOpts))}catch{}
+  if(runtime.low!==perfOpts.low||runtime.fast!==perfOpts.fast)warn('Selesaikan rekaman dan unduh take RAM sebelum refresh untuk menerapkan mode.')
+ });
+ modeControl.setAttribute('aria-label','Mode audio');
+ elem('p',b,'Ultra Low meminta buffer 2,66 ms. Jika dropout bertambah, pilih Low Latency. Perubahan mode berlaku setelah refresh.')
+}
 function enginePanel(root){
- const b=block(root,'Audio • Performance'),controls=line(b);
- const choices=[['low','Low Latency'],['eco','Performance Mode'],['bypass','Auto DSP Bypass'],['adaptive','Adaptive Buffer'],['gl','GPU Analyzer'],['wake','Screen Wake Lock']];
+ const b=block(root,'Audio • Performance');selectLatency(b);const controls=line(b);
+ const choices=[['eco','Performance Mode'],['bypass','Auto DSP Bypass'],['adaptive','Adaptive Buffer'],['gl','GPU Analyzer'],['wake','Screen Wake Lock']];
  for(const [key,name] of choices){
   const btn=action(controls,name,()=>{
    perfOpts[key]=!perfOpts[key];btn.classList.toggle('on',perfOpts[key]);btn.setAttribute('aria-pressed',perfOpts[key]);
    try{localStorage.setItem(engineKey,JSON.stringify(perfOpts))}catch{}
    if(key==='wake')updateWake();
    if(key==='bypass')sync();
-   if(key==='low'&&runtime.low!==perfOpts.low)warn('Mode latensi diterapkan saat halaman dibuka ulang. Selesaikan rekaman dahulu.')
+
   },perfOpts[key]?'on':'');
   btn.setAttribute('aria-pressed',perfOpts[key]);if(key==='wake'&&!navigator.wakeLock)btn.disabled=true
  }
@@ -883,7 +950,7 @@ function enginePanel(root){
   return (label,n)=>{if(value.textContent!==label)value.textContent=label;if(gauge)gauge.value=n||0}
  }
  const ui=card('CPU • UI mixer',true),dsp=card('DSP • Worklet',true),hw=card('Dropout audio'),ssd=card('Putus SSD'),base=card('Base latency'),out=card('Output latency'),queued=card('Buffer SSD'),active=card('Dynamics aktif');
- const info=elem('p',b),row=line(b);
+ const info=elem('p',b),paintTest=stabilityPanel(b),row=line(b);
  action(row,'Reset counter',()=>{runtime.offset=readDrops()||0;runtime.drops=0});
  const latency=elem('output',row);latency.textContent=runtime.rt;
  const tools=elem('details',b);elem('summary',tools,'Ukur latency pulang-pergi • Loopback');
@@ -894,16 +961,16 @@ function enginePanel(root){
   btn.disabled=true;runtime.rt='Mengukur…';
   try{runtime.rt=await measureLoop(selectedReturn)}catch(e){runtime.rt=e.message}finally{btn.disabled=false;latency.textContent=runtime.rt}
  });
- elem('p',b,'CPU UI dan DSP adalah perkiraan waktu kerja tampilan mixer dan AudioWorklet. Filter bawaan browser di luar hitungan. Tanda — berarti data tidak tersedia. Adaptive Buffer khusus playback SSD. Low Latency berlaku setelah refresh.');
+ elem('p',b,'CPU UI dan DSP adalah perkiraan waktu kerja tampilan mixer dan AudioWorklet. Filter bawaan browser di luar hitungan. Tanda — berarti data tidak tersedia. Adaptive Buffer khusus playback SSD. Uji menghitung sinyal pre-fader di atas −80 dBFS setiap detik.');
  const ms=v=>Number.isFinite(v)?(v*1000).toFixed(1)+' ms':'—';
  return ()=>{
-  const running=ctx.state==='running',load=running?runtime.dsp:null,events=readDrops();
+  paintTest();const running=ctx.state==='running',load=running?runtime.dsp:null,events=readDrops();
   ui(runtime.cpu.toFixed(1)+'%',runtime.cpu);dsp(load==null?'—':load.toFixed(1)+'%',load);
   hw(events==null?'—':String(Math.max(0,events-runtime.offset)));ssd(String(runtime.drops));
   base(ms(ctx.baseLatency));out(ms(ctx.outputLatency));queued(check?.rows?secondsAhead(check).toFixed(1)+' / '+check.goal+' s':'—');
   active(String([...channels,...mixes].filter(n=>n.dyn.node).length)+' / 39');
   latency.textContent=runtime.rt;
-  info.textContent=[workStatus,ctx.sampleRate+' Hz',runtime.low?'Low Latency':'Balanced',runtime.low===perfOpts.low?'':'Refresh untuk menerapkan',runtime.wasm?'WASM Peak + Meter':peakMeter?'WASM Meter':'DSP JS',perfOpts.gl?'RTA '+runtime.gl:'RTA Canvas',!navigator.wakeLock?'Wake Lock tidak tersedia':runtime.wake?'Layar aktif':perfOpts.wake?(runtime.wakeDenied?'Wake Lock ditolak':'Wake Lock menunggu'):''].filter(Boolean).join(' · ')
+  info.textContent=[workStatus,ctx.sampleRate+' Hz',runtime.fast?'Ultra Low':runtime.low?'Low Latency':'Balanced',runtime.low===perfOpts.low&&runtime.fast===perfOpts.fast?'':'Refresh untuk menerapkan',runtime.wasm?'WASM Peak + Meter':peakMeter?'WASM Meter':'DSP JS',perfOpts.gl?'RTA '+runtime.gl:'RTA Canvas',!navigator.wakeLock?'Wake Lock tidak tersedia':runtime.wake?'Layar aktif':perfOpts.wake?(runtime.wakeDenied?'Wake Lock ditolak':'Wake Lock menunggu'):''].filter(Boolean).join(' · ')
  }
 }
 function correlateReturn(){
@@ -1029,7 +1096,7 @@ function setFaderLevel(i,v){
   set(bus);if(bus&&P().auxPairs[(bus-1)>>1])set(bus%2?bus+1:bus-1)
  }else{
   const solo=state.ch.some(c=>c.solo)&&(P().cue==='off'||cueAvailable());
-  const set=k=>channelSync(channels[k],state.ch[k],k,solo);
+  const set=k=>channelSync(channels[k],state.ch[k],k,solo,true);
   set(i);if(P().pairs[i>>1])set(i^1)
  }
 }
@@ -1217,11 +1284,11 @@ function linkLRMix(){
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){releaseScope();cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
 function help(){show('DIGITAL MIXER','<p>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Muhammad Dimas Saputro</a><br>Inpoin Labs - Ngawi, Indonesia</p><h3>Mulai mixing</h3><p>1. Klik Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
-function clearInput(i,retain=false){
+function clearInput(i,retain=false,redraw=true){
  if(!retain){forgetPick('ch'+i);links.inputs[i]=null;changed()}
  let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.live,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
- n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;render()
+ n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;if(redraw)render()
 }
 // Playback IDs are never sent to getUserMedia. Resolve only a unique cable pair.
 const availableInputs=()=>devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['communications','default'].includes(d.deviceId));
@@ -1408,14 +1475,14 @@ function repatch(){
 function releaseRack(retain=false){
  if(!retain){forgetPick('rack');links.rackActive=false;links.rack=links.selectedIn='';links.inputs=links.inputs.map(v=>v?.port?null:v);changed()}
  if(!rack)return;
- channels.forEach((n,i)=>{if(n.port)clearInput(i,retain)});
- rack.split.disconnect();rack.src.disconnect();rack.stream.getTracks().forEach(t=>t.stop());rack=null
+ channels.forEach((n,i)=>{if(n.port)clearInput(i,retain,false)});
+ rack.split.disconnect();rack.src.disconnect();rack.stream.getTracks().forEach(t=>t.stop());rack=null;render()
 }
-function assign(i,p){
+function assign(i,p,redraw=true){
  if(p&&(!rack||p>rack.size))return;
- clearInput(i);
+ clearInput(i,false,false);
  if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].live,p-1,0);channels[i].port=p;links.inputs[i]={key:links.rack,label:'IN '+p+' · '+(rack.label||'USB'),port:p};changed()}
- render()
+ if(redraw)render()
 }
 function useRack(stream){
  let track=stream.getAudioTracks()[0],size=Math.min(32,track.getSettings().channelCount||1);
@@ -1426,7 +1493,7 @@ function useRack(stream){
   silence(true);releaseRack(true);refreshIO();messageIO('Input terputus. Hubungkan ulang perangkat.')
  }
 }
-const rawCapture={get latency(){return {ideal:(runtime.low??perfOpts.low) ? .005 : .025}},echoCancellation:false,noiseSuppression:false,autoGainControl:false};
+const rawCapture={get latency(){return {ideal:(runtime.low??perfOpts.low) ? .00266 : .025}},echoCancellation:false,noiseSuppression:false,autoGainControl:false};
 async function openInput(){
  let c=choice($('inDev')),id=c.id,s;if(c.error)return;
  if($('inDev').selectedOptions[0]?.disabled){deviceInfo('Perangkat belum terdeteksi. Izinkan akses atau pilih perangkat lain.');return}
@@ -1590,7 +1657,7 @@ function mapInputs(){
  if(!rack)return;
  const n=Math.min(32,rack.size);
  if(channels.slice(0,n).some(c=>c.audio||c.stream)&&!confirm('Ganti file dan mikrofon pada '+n+' channel pertama dengan input soundcard?'))return;
- silence(true);for(let i=0;i<n;i++)assign(i,i+1);
+ silence(true);for(let i=0;i<n;i++)assign(i,i+1,false);render();
  refreshIO();messageIO(n+' input dipasangkan. Periksa level sebelum membuka output.')
 }
 function mapOutputs(){
@@ -1734,7 +1801,7 @@ function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, 
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
  row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();loadMix(JSON.parse(localStorage.getItem(key)));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
- let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(session||preparing||check)return warn('Hentikan rekaman atau soundcheck dahulu.');if(confirm('Lepas semua input dan reset mixer?')){recBits=16;recTap=0;armed=new Set([32]);saveRecorder();channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();resumeIO=false;pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(session||preparing||check)return warn('Hentikan rekaman atau soundcheck dahulu.');if(confirm('Lepas semua input dan reset mixer?')){recBits=16;recTap=0;armed=new Set([32]);saveRecorder();channels.forEach((n,i)=>clearInput(i,false,false));state=fresh();releaseRack();links=emptyLinks();resumeIO=false;pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
 // Only mixer parameters and device references are serialized, never live audio.
 const saveKey='inpoinlabs.digital-mixer.session.1';
 const emptyLinks=()=>({inputs:Array(32).fill(null),rack:'',out:'',selectedOut:'',selectedIn:''});
@@ -1825,8 +1892,8 @@ function restoreChoice(el,key){
 function restorePorts(){
  if(!rack)return;
  links.inputs.forEach((ref,i)=>{
-  if(ref?.port&&ref.key===links.rack&&ref.port<=rack.size&&!channels[i].node&&!channels[i].port)assign(i,ref.port)
- })
+  if(ref?.port&&ref.key===links.rack&&ref.port<=rack.size&&!channels[i].node&&!channels[i].port)assign(i,ref.port,false)
+ });if(!restoring)render()
 }
 
 // Audio thread. Ports carry settings, periodic readings and interleaved recording blocks.
@@ -1864,7 +1931,7 @@ function registerMixerProcessors(){
    super();this.v=1;this.g=1;this.hold=0;this.low=[0,0];this.sib=[0,0];this.de=0;this.power=0;this.limit=1;this.frame=0;
    this.port.onmessage=e=>{
     const p=this.p=e.data;
-    this.att=coef(p.attack);this.rel=coef(p.release);this.up=coef(p.open);this.down=coef(p.close);
+    this.kneeStart=gain(p.threshold-p.knee/2);this.slope=1-1/p.ratio;this.att=coef(p.attack);this.rel=coef(p.release);this.up=coef(p.open);this.down=coef(p.close);
     this.sc=coef(159.155/p.key);this.ds=coef(159.155/p.freq);
     this.floor=gain(-p.range);this.th=gain(p.gate);this.boost=p.bypass?1:gain(p.makeup);
     this.ceiling=gain(p.ceiling);this.release=coef(p.lr);this.rms=coef(100)
@@ -1879,6 +1946,25 @@ function registerMixerProcessors(){
     if(len===128){y[0].set(heap.l);y[1].set(heap.r)}
     else{y[0].set(heap.subarray(0,len));y[1].set(heap.subarray(1024,1024+len))}
     if((this.frame+=len)>sr/12){this.frame=0;this.port.postMessage({gr:-20*Math.log10(Math.max(1e-6,this.limit)),open:true})}
+    return true
+   }
+   // Linked stereo compression without gate, sidechain HPF, de-esser or limiter.
+   if(!p.bypass&&!p.gateOn&&!p.deEss&&p.limit==='Off'&&p.key===20&&this.g===1&&this.de===0&&this.limit===1&&y.length===2){
+    const l=x[0],r=x[1]||l,L=y[0],R=y[1],half=p.knee*.5;
+    let v=this.v;
+    for(let j=0;j<L.length;j++){
+     const peak=Math.max(Math.abs(l[j]),Math.abs(r[j]));
+     let target=1;
+     if(peak>this.kneeStart){
+      const over=20*Math.log10(peak)-p.threshold,soft=over+half;
+      target=gain(-this.slope*(over>=half?over:soft*soft/(2*p.knee)))
+     }
+     v+=(target-v)*(target<v?this.att:this.rel);
+     const factor=v*this.boost;
+     L[j]=l[j]*factor;R[j]=r[j]*factor
+    }
+    this.v=v;
+    if((this.frame+=L.length)>sr/12){this.frame=0;this.port.postMessage({gr:-20*Math.log10(Math.max(1e-6,v)),open:true})}
     return true
    }
    for(let j=0;j<y[0].length;j++){
@@ -2028,14 +2114,19 @@ function filterNode(type,freq,q=1,gain=0){
 function series(nodes){for(let j=1;j<nodes.length;j++)nodes[j-1].connect(nodes[j]);return nodes.at(-1)}
 function meterPair(source){
  const sp=ctx.createChannelSplitter(2);source.connect(sp);
- return list(2,k=>{let a=meter();sp.connect(a,k);return a})
+ const pair=list(2,k=>{let a=meter();sp.connect(a,k);return a});pair.detach=()=>{source.disconnect(sp);sp.disconnect()};return pair
 }
 function section(from,to){
- let start=gainNode(),end=gainNode(),time=ctx.createDelay(1.1);
- from.connect(start).connect(end).connect(time).connect(to);
- return {start,end,time,nodes:[],pre:meter(),post:meter()}
+ const start=gainNode(),end=gainNode();
+ from.connect(start).connect(end).connect(to);
+ return {start,end,time:end,to,nodes:[],pre:null,post:null}
 }
 function configureSection(s,p){
+ if(p.ms>0&&s.time===s.end){
+  const d=ctx.createDelay(1.1);
+  s.end.disconnect(s.to);s.end.connect(d).connect(s.to);s.time=d
+ }
+ if(s.time!==s.end)param(s.time.delayTime,p.ms/1000);
  const useBand=g=>!perfOpts.bypass||g!==0;
  const shape=[p.param?.map(b=>useBand(b[1])),p.hSlope%12?p.hp:0,p.lSlope%12?p.lp:0,p.hSlope,p.lSlope,p.graphic?.map(x=>x!==0),p.notch?.length].join('/');
  if(shape!==s.shape){
@@ -2067,7 +2158,7 @@ function configureSection(s,p){
   }
   series([s.start,...s.nodes,s.end])
  }
- param(s.start.gain,p.inv?-1:1);param(s.time.delayTime,p.ms/1000);
+ param(s.start.gain,p.inv?-1:1);
  let j=0;
  for(let [slope,f] of [[p.hSlope,p.hp],[p.lSlope,p.lp]])for(let k=0;k<Math.floor(slope/12);k++)param(s.params[j++].frequency,f);
  if(p.param){
@@ -2106,9 +2197,8 @@ function outputChain(sum,master){
  stage.channelCountMode='explicit';stage.channelCount=2;stage.connect(split);
  const sides=list(2,j=>{const side=gainNode(0);split.connect(side,j);side.connect(join,0,j);return side});
  const filters=section(sum,stage),dyn=dynamics(join,master);
- sum.connect(filters.pre);master.connect(filters.post);
- for(let a of [filters.pre,filters.post]){a.fftSize=8192;a.smoothingTimeConstant=.55}
- return {sum,master,stage,sides,filters,dyn,levels:meterPair(master)}
+
+ return {sum,master,stage,sides,filters,dyn,levels:null}
 }
 function makeFX(){
  const input=gainNode(),ret=gainNode(0),dry=gainNode(0),effect=gainNode(0);
@@ -2169,6 +2259,22 @@ function setFX(u,p,active){
  if(u.depth){param(u.depth.gain,p.depth/100*(type==='Phaser'?500:type==='Chorus'?.01:.004));param(u.lfos[0].frequency,p.rate)}
  if(u.special){const id=JSON.stringify(p);if(id!==u.params){u.params=id;u.special.port.postMessage(p)}}
 }
+// Keep silent sends out of the render graph. Release after the gain ramp.
+function sendRoute(from,to){return {from,to,node:null,timer:0}}
+function setRoute(route,value){
+ if(value>0){
+  if(route.timer){clearTimeout(route.timer);route.timer=0}
+  if(!route.node){
+   route.node=gainNode(0);route.from.connect(route.node).connect(route.to)
+  }
+  param(route.node.gain,value)
+ }else if(route.node&&!route.timer){
+  param(route.node.gain,0);
+  route.timer=setTimeout(()=>{
+   route.from.disconnect(route.node);route.node.disconnect();route.node=null;route.timer=0
+  },140)
+ }
+}
 function initPro(){
  cueMix=gainNode(0);
  fxUnits=list(4,makeFX);
@@ -2177,13 +2283,12 @@ function initPro(){
   comp.ratio.value=4;comp.knee.value=0;sum.connect(comp).connect(level).connect(mixes[0].sum);return {sum,level,comp}
  });
  matrices=list(2,()=>{
-  const sum=gainNode();const amps=mixes.map(m=>{let f=gainNode(0);m.master.connect(f).connect(sum);return f});return {sum,amps}
+  const sum=gainNode();const amps=mixes.map(m=>sendRoute(m.master,sum));return {sum,amps}
  });
  for(const n of channels){
-  n.fx=fxUnits.map(u=>{const f=gainNode(0);n.gain.connect(f).connect(u.input);return f});
-  n.group=subgroups.map(u=>{let a=gainNode(0);n.gain.connect(a).connect(u.sum);return a});
-  n.pfl=gainNode(0);n.afl=gainNode(0);n.pan.connect(n.pfl).connect(cueMix);n.gain.connect(n.afl).connect(cueMix);
-  n.levels=meterPair(n.pan)
+  n.fx=fxUnits.map(u=>sendRoute(n.gain,u.input));
+  n.group=subgroups.map(u=>sendRoute(n.gain,u.sum));
+  n.pfl=sendRoute(n.pan,cueMix);n.afl=sendRoute(n.gain,cueMix)
  }
  if(ctx.audioWorklet&&ctx.state!=='closed'&&!(ctx instanceof OfflineAudioContext)){
   const url="data:text/javascript;charset=utf-8,"+encodeURIComponent("("+registerMixerProcessors.toString()+")()");
@@ -2197,31 +2302,33 @@ function initPro(){
 function syncPro(){
  const p=P();
  p.outputs.forEach((o,k)=>{
-  const m=mixes[k];configureSection(m.filters,o);setDynamics(m.dyn,o);
+  const m=mixes[k];patchRTA(m,o.auto);configureSection(m.filters,o);setDynamics(m.dyn,o);
   param(m.stage.gain,state.main[k].mute||(!proReady&&o.limit!=="Off")?0:1);
   const mvol=state.main[k];param(m.sides[0].gain,db(mvol.vol));param(m.sides[1].gain,db(mvol.linked?mvol.vol:mvol.right))
  });
  param(cueMix.gain,db(p.phones));
  p.groups.forEach((g,k)=>{let a=subgroups[k];param(a.level.gain,g.mute?0:db(g.vol));param(a.comp.threshold,g.threshold);param(a.comp.ratio,g.threshold<0?4:1)});
- p.matrix.forEach((m,i)=>m.levels.forEach((l,j)=>param(matrices[i].amps[j].gain,db(l))));
+ p.matrix.forEach((m,i)=>m.levels.forEach((l,j)=>setRoute(matrices[i].amps[j],db(l))));
  fxUnits.forEach((u,k)=>setFX(u,p.rack[k],p.inputs.some(c=>c.sends[k]>0)))
 }
 function cueAvailable(){
  const p=P(),out=p.cue;if(!fixed||pendingOutput||out==='off')return false;
  const pins=out.split('+');return pins.every(n=>+n<=countOut&&![...direct,...patch,...p.matrix.map(m=>m.port)].some(o=>o.split('+').includes(n)))
 }
-function channelSync(n,c,i,solo){
+function channelSync(n,c,i,solo,faderOnly=false){
  const p=P(),a=p.inputs[i],d=p.dca[a.dca-1],isolated=cueAvailable();
- configureSection(n.filters,a);setDynamics(n.dyn,a);
+ if(!faderOnly){configureSection(n.filters,a);setDynamics(n.dyn,a)}
  const pass=!c.mute&&!d?.mute&&!p.mutes[a.muteGroup-1]&&(isolated||!solo||c.solo);
  const level=db(c.vol[0])*(d?db(d.vol):1);
  param(n.gain.gain,pass?level:0);
+ if(faderOnly&&!bus&&!a.post.some(Boolean))return;
  const main=!fixed||direct[i]==='main';
- n.feeds.forEach((f,k)=>param(f.gain,k?(pass?db(c.vol[k])*(a.post[k-1]?level:1):0):Number(main&&!a.group)));
- n.group.forEach((g,k)=>param(g.gain,Number(main&&a.group===k+1)));
- n.fx.forEach((f,k)=>param(f.gain,a.sends[k]/100));
- param(n.pfl.gain,isolated&&c.solo&&p.listen==='PFL'?1:0);
- param(n.afl.gain,isolated&&c.solo&&p.listen==='AFL'?1:0)
+ param(n.feeds[0].gain,Number(main&&!a.group));
+ for(let k=1;k<n.feeds.length;k++)setRoute(n.feeds[k],pass?db(c.vol[k])*(a.post[k-1]?level:1):0);
+ n.group.forEach((g,k)=>setRoute(g,Number(main&&a.group===k+1)));
+ n.fx.forEach((f,k)=>setRoute(f,a.sends[k]/100));
+ setRoute(n.pfl,isolated&&c.solo&&p.listen==='PFL'?1:0);
+ setRoute(n.afl,isolated&&c.solo&&p.listen==='AFL'?1:0)
 }
 function initLoudness(){
  const high=filterNode('highshelf',1681,.707,4),low=filterNode('highpass',38,-6.0);
@@ -2240,6 +2347,17 @@ function peakFreq(analyser){
   }
  }
  return {freq,peak,contrast}
+}
+let activeRTA=null;
+function patchRTA(m,auto){
+ for(const key of ['pre','post']){
+  const needed=activeRTA===m||key==='post'&&auto,source=key==='pre'?m.sum:m.master;
+  if(needed&&!m.filters[key]){
+   const a=ctx.createAnalyser();a.fftSize=8192;a.smoothingTimeConstant=.55;source.connect(a);m.filters[key]=a
+  }else if(!needed&&m.filters[key]){
+   source.disconnect(m.filters[key]);m.filters[key]=null
+  }
+ }
 }
 function checkFeedback(){
  if(ctx.state!=='running')return;
@@ -2636,7 +2754,7 @@ function outputUI(k=bus,tab=0){
  }else if(tab===2){
   graphicEQ(root,m,o)
  }else{
-  const view=analyzerCanvas(root,900);let post=true;
+  activeRTA=m;patchRTA(m,o.auto);const view=analyzerCanvas(root,900);let post=true;
   const row=line(root);choose(row,'RTA',['Pre EQ','Post output'],1,v=>post=!!v);
   switcher(row,'Auto notch',o,'auto');action(row,'Clear notch',()=>{o.notch=[];apply(o)});
   elem('p',root,'Deteksi eksperimental. Nada musik yang stabil juga dapat memicu notch. Maksimal 6 notch per bus.');
@@ -2732,7 +2850,7 @@ function metersUI(){
  const g=grid(root),rows=[];
  for(const [set,titleText] of [[channels,'Input • pre-fader'],[mixes,'Bus • post-master']]){
   const el=block(g,titleText);for(const [i,n] of set.entries()){
-   let label=set===channels?title(i):labels[i],row=elem('div',el,null,'mrow');elem('span',row,label);
+   n.levels=meterPair(set===channels?n.pan:n.master);let label=set===channels?title(i):labels[i],row=elem('div',el,null,'mrow');elem('span',row,label);
    let bar=elem('i',row),peak=elem('b',row),rms=elem('span',row),gr=elem('span',row);
    rows.push(()=>{let [v,r]=levels(n.levels);if(ctx.state!=='running')v=r=-160;held[label]=Math.max(held[label]??-160,v);
     row.classList.toggle('hot',held[label]>=0);bar.style.setProperty('--gap',limit(-v*100/60,0,100)+'%');
@@ -2877,7 +2995,7 @@ function talkUI(root){
  hold.onpointerup=hold.onpointercancel=hold.onlostpointercapture=()=>{if(talk)param(talk.gain.gain,0);hold.classList.remove('on')};
  action(a,'Lepas mic',stopTalk)
 }
-function cleanupTools(){stopTalk();stopGenerator();learning=null}
+function cleanupTools(){if(activeRTA){const prev=activeRTA;activeRTA=null;patchRTA(prev,P().outputs[mixes.indexOf(prev)].auto)}for(const n of [...channels,...(mixes||[])])if(n.levels){n.levels.detach();n.levels=null}stopTalk();stopGenerator();learning=null}
 function studio(){
  const root=panelPro('Studio','Studio'),bar=elem('div',root,null,'tiles');
  for(const [l,f] of [['Routing',()=>routing()],['Scenes & JSON',scenes],['Custom Layer',()=>groupsUI(4)],['Talkback / CUE',()=>groupsUI(3)],['Fullscreen',()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()],['Lock controls',lockUI]])action(bar,l,f);
