@@ -289,7 +289,7 @@ function updateBand(i,k){
  draw(i,$('eq'+i))
 }
 function bindGraph(i,canvas,refresh){
- if(state.ch[i].mode==='knob'){canvas.onclick=()=>edit(i);canvas.style.cursor='pointer';canvas.title='Buka knop EQ';return}
+ if(state.ch[i].mode==='knob'){canvas.onclick=()=>edit(i);canvas.style.cursor='pointer';canvas.title='Buka Tone Control';return}
  let drag;
  const big=canvas.id==='large';
  const repaint=()=>{if(refresh)refresh();else draw(i,canvas)};
@@ -747,7 +747,7 @@ function knobs(i){
  const c=state.ch[i];
  $('peq').classList.add('rotary');
  $('peq').innerHTML=`<canvas id="large" data-channel="${i}" aria-label="Respons EQ tiga band"></canvas>
- <div id="knobs"></div><small>Seret knop ke atas atau bawah, atau gunakan roda mouse. Ketuk dua kali untuk kembali ke 0 dB. Gain input berlaku di kedua mode.</small>`;
+ <div id="knobs"></div><small>Seret kontrol ke atas atau bawah, atau gunakan roda mouse. Ketuk dua kali untuk kembali ke 0 dB. Gain input berlaku di kedua mode.</small>`;
  const defs=[['GAIN','Input','#52e7cf'],['HIGH','10 kHz','#70bdff'],['MID','1 kHz','#c89dff'],['LOW','100 Hz','#ffba63']];
  defs.forEach(([name,desc,color],k)=>{
   const card=document.createElement('div');card.className='knobCard';card.style.setProperty('--k',color);
@@ -800,7 +800,7 @@ function knobs(i){
 function edit(i){
  init();const c=state.ch[i],rotary=c.mode==='knob';
  show(title(i)+' • Equalizer',`<div class="row"><input type="text" maxlength="18" id="label" placeholder="Nama channel"><button onclick="source(${i})">Input</button></div>
- <div id="eqmode"><button aria-pressed="${!rotary}" onclick="modeFor(${i},'peq')">Parametric</button><button aria-pressed="${rotary}" onclick="modeFor(${i},'knob')">Knop</button></div>
+ <div id="eqmode"><button aria-pressed="${!rotary}" onclick="modeFor(${i},'peq')">Parametric</button><button aria-pressed="${rotary}" onclick="modeFor(${i},'knob')">Tone Control</button></div>
  <div id="peq">
  <canvas id="large" data-channel="${i}" aria-label="Grafik PEQ, 20 Hz hingga 20 kHz, skala vertikal dB"></canvas>
  <small>Seret titik untuk mengubah frekuensi dan gain. Gunakan slider Q untuk lebar filter.</small>
