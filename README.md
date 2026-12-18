@@ -97,3 +97,11 @@ Untuk contoh ini, matikan pemetaan AUX 5 dan 6 supaya sinyalnya tidak bercampur 
 Mode folder membagi setiap trek menjadi segmen hingga 60 detik, mengikuti ruang sementara yang tersedia. Tidak ada batas waktu tetap. Durasi bergantung pada kapasitas, izin, kuota browser dan kecepatan penulisan. Setiap segmen yang selesai sudah berupa WAV. Sambil merekam, browser menyimpan cadangan lokal bagian aktif sekitar tiap detik. Sesudah tab terputus, buka kembali situs dengan profil yang sama dan gunakan **Recorder → Pulihkan WAV + RPP**. Izinkan akses kembali ke folder asli. Bagian terakhir yang belum dicadangkan dapat hilang. Jangan hapus data situs sebelum pemulihan. Uji dengan perangkat asli sebelum acara.
 
 Mode RAM dibatasi 128 MiB atau 120 detik, mana yang tercapai dahulu. Virtual soundcheck memakai trek input di RAM. Unduh WAV dan Mix.rpp ke folder yang sama sebelum refresh atau merekam lagi. Mode ini tidak menyimpan cadangan audio.
+
+## Virtual Soundcheck dari SSD
+
+- Buka **Recorder → Buka sesi SSD** dan pilih satu subfolder sesi **Mix-…** yang berisi WAV. Segera setelah merekam ke folder, gunakan **Putar take terakhir**. File proyek REAPER tidak diperlukan.
+- Mixer membaca nomor pada nama WAV. Misalnya, CH-12-0001.wav dan CH-12-0002.wav masuk ke CH 12. Segmen diurutkan menurut waktu sampel BWF. MAIN LR dilewati agar mix tidak terdengar dua kali. Rekaman yang hanya berisi MAIN LR tidak dapat dipisah kembali.
+- Input live semua channel dibisukan selama playback, termasuk saat jeda. Tutup panel untuk mengatur EQ, dinamika, fader, dan routing. Pengaturan mix saat ini tetap berlaku. Gunakan rekaman **Pre-EQ** agar pemrosesan EQ dan fader tidak diterapkan dua kali.
+- Klik **Soundcheck** untuk jeda, melanjutkan, menggeser posisi, mengulang dari awal atau **Stop • Kembali live**. Input live kembali saat Stop, akhir rekaman, atau jika pembacaan gagal. Periksa level sebelum kembali live.
+- Browser membaca WAV bertahap. Jaga SSD tetap terhubung dan jangan ubah file ketika diputar. Gunakan satu sesi berisi WAV stereo keluaran mixer dengan sample rate dan durasi yang sama. Jika segmen hilang atau bertumpang tindih, periksa isi folder dan jalankan pemulihan rekaman bila tersedia.

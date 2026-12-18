@@ -496,6 +496,10 @@ nav .quick button{padding:0}
 #pro .waveStrip span{text-align:right}
 #pro .recCfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}
 #pro #recStatus{display:block;margin:12px 0;padding:12px;color:#52f8da;background:#051124;border-radius:6px;font:bold 14px monospace}
+#rec.checking,#bank .src span.scLabel{background:#07496a;color:#90fff0;border-color:#17bca5}
+.checkMap{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:5px}
+.checkMap span{padding:8px;background:#0a213a;color:#67ecdd;border-radius:5px;text-align:center;font:13px monospace}
+#pro .block:has(.checkMap) h3,#pro p{overflow-wrap:anywhere}
 </style>
 <header><div class="brand"><svg width="42" height="38" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1></div></div>
 <svg class="aurora" viewBox="0 0 700 88" preserveAspectRatio="none" aria-hidden="true"><defs>
@@ -544,7 +548,7 @@ function init(){
  delay=ctx.createDelay(2);feedback=ctx.createGain();wet=ctx.createGain();
  delay.connect(feedback).connect(delay);delay.connect(wet).connect(sum);
  channels=list(32,i=>{
- let input=ctx.createGain(),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
+ const live=ctx.createGain();let input=live.connect(ctx.createGain()),last=input,eq=list(4,()=>{let n=ctx.createBiquadFilter();n.type='peaking';last.connect(n);last=n;return n});
  let comp=ctx.createDynamicsCompressor(),pan=ctx.createStereoPanner(),a=meter(),gain=ctx.createGain(),send=ctx.createGain();
  const chain=inputChain(input,eq[0],last,pan);pan.connect(a);pan.connect(gain);gain.gain.value=0;
  let feeds=mixes.map(({sum},k)=>{
@@ -552,7 +556,7 @@ function init(){
    (k?pan:gain).connect(f).connect(sum);return f
  });
  feeds[0].connect(send).connect(delay);
- return {...chain,input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(last)};
+ return {...chain,live,input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(last)};
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
@@ -598,6 +602,7 @@ function boundedCapture(audio){
  return Promise.race([stream,timeout]).finally(()=>clearTimeout(timer))
 }
 async function togglePower(){
+ if(check)return warn('Hentikan Soundcheck di Recorder sebelum mematikan audio.');
  if(session||preparing)return warn('Hentikan rekaman sebelum mematikan audio.');
  if(restoring)return;
  if(ctx?.state==='running'&&!resumeIO){audioPaused=true;awaitGesture=false;changed();saveNow();pauseAll();await ctx.suspend();return}
@@ -645,7 +650,7 @@ async function reconnectIO(){
    try{
     stream=await capture(ref.capture,false);
     const track=stream.getAudioTracks()[0],node=ctx.createMediaStreamSource(stream);
-    node.connect(n.input);Object.assign(n,{node,stream,choiceKey:ref.key,inputName:track.label||ref.label});
+    node.connect(n.live);Object.assign(n,{node,stream,choiceKey:ref.key,inputName:track.label||ref.label});
     track.onended=()=>{if(n.stream===stream)clearInput(i,true)}
    }catch(e){stream?.getTracks().forEach(t=>t.stop());errors.push(title(i));denied=['NotAllowedError','TimeoutError'].includes(e.name)}
   }
@@ -966,6 +971,10 @@ function render(){
    const ref=links.inputs[i],btn=$('n'+i).nextElementSibling.firstElementChild;btn.textContent=ref.port?'↻ IN '+ref.port:ref.label.startsWith('File · ')?'↻ Input':'↻ '+ref.label;btn.title=ref.label+' • Hubungkan ulang'
   }
   if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling.firstElementChild;b.textContent=b.title=channels[i].inputName}$('n'+i).parentElement.addEventListener('pointerdown',()=>selected=i);
+  if(check?.isolated){
+   const label=$('n'+i).nextElementSibling.firstElementChild;
+   label.textContent=virtual.some(t=>t.i===i)?'▶ '+trackName(i):'Live off';label.title='Virtual Soundcheck';label.classList.add('scLabel')
+  }
   setupPan(i);bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  const m=state.main[bus];
  $('master').innerHTML=`<h3>MASTER</h3><em>${labels[bus]}</em>
@@ -983,9 +992,9 @@ function linkLRMix(){
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){releaseScope();cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
 function help(){show('DIGITAL MIXER','<p>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Muhammad Dimas Saputro</a><br>Inpoin Labs - Ngawi, Indonesia</p><h3>Mulai mixing</h3><p>1. Klik Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
-function clearInput(i,retain=false){if(virtual.length)stopVirtual();
+function clearInput(i,retain=false){
  if(!retain){forgetPick('ch'+i);links.inputs[i]=null;changed()}
- let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
+ let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.live,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
  n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;render()
 }
@@ -1092,14 +1101,14 @@ async function mic(i,b){
   rememberPick(sel);
   links.inputs[i]={key,label:n.inputName,port:0,capture:c.share?null:c.id||''};changed();
   if(c.share||c.pair)state.ch[i].mute=true;
-  node.connect(n.input);track.onended=()=>{if(n.stream===s)clearInput(i,true)};
+  node.connect(n.live);track.onended=()=>{if(n.stream===s)clearInput(i,true)};
   sync();render();$('panel').close()
  }catch(e){s?.getTracks().forEach(t=>t.stop());if(b.isConnected)deviceInfo(inputError(e,c.share))}
  finally{b.disabled=false;sel.disabled=false}
 }
 async function loadFile(i,file){
  if(!file)return;await enable();clearInput(i);let n=channels[i];n.audio=new Audio(URL.createObjectURL(file));n.file=file.name;links.inputs[i]={key:'',label:'File · '+file.name,port:0};changed();n.audio.controls=true;n.audio.onerror=()=>alert('Format audio tidak didukung.');
- n.node=ctx.createMediaElementSource(n.audio);n.node.connect(n.input);render();$('panel').close()
+ n.node=ctx.createMediaElementSource(n.audio);n.node.connect(n.live);render();$('panel').close()
 }
 async function playAll(){await enable();for(let n of channels)if(n.audio)n.audio.play().catch(()=>alert('File gagal diputar'))}
 function pauseAll(){channels.forEach(n=>n.audio?.pause())}
@@ -1180,7 +1189,7 @@ function releaseRack(retain=false){
 function assign(i,p){
  if(p&&(!rack||p>rack.size))return;
  clearInput(i);
- if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].input,p-1,0);channels[i].port=p;links.inputs[i]={key:links.rack,label:'IN '+p+' · '+(rack.label||'USB'),port:p};changed()}
+ if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].live,p-1,0);channels[i].port=p;links.inputs[i]={key:links.rack,label:'IN '+p+' · '+(rack.label||'USB'),port:p};changed()}
  render()
 }
 function useRack(stream){
@@ -1500,7 +1509,7 @@ function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, 
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
  row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();loadMix(JSON.parse(localStorage.getItem(key)));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
- let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(session||preparing)return warn('Hentikan rekaman dahulu.');if(confirm('Lepas semua input dan reset mixer?')){recBits=16;recTap=0;armed=new Set([32]);saveRecorder();channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();resumeIO=false;pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(session||preparing||check)return warn('Hentikan rekaman atau soundcheck dahulu.');if(confirm('Lepas semua input dan reset mixer?')){recBits=16;recTap=0;armed=new Set([32]);saveRecorder();channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();resumeIO=false;pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
 // Only mixer parameters and device references are serialized, never live audio.
 const saveKey='inpoinlabs.digital-mixer.session.1';
 const emptyLinks=()=>({inputs:Array(32).fill(null),rack:'',out:'',selectedOut:'',selectedIn:''});
@@ -2800,7 +2809,7 @@ async function finishTake(run){
  }
 }
 async function recordStart(){
- if(session||preparing)return;
+ if(session||preparing||check)return;
  if(!armed.size)throw Error('Pilih trek untuk direkam.');
  if(takes.length&&!confirm('Ganti rekaman RAM sebelumnya? Unduh dulu berkas yang ingin disimpan.'))return;
  preparing=true;paintArms();
@@ -2862,30 +2871,205 @@ async function recordStop(){
  const end=Math.max(r.start+128,Math.round((ctx.currentTime+.18)*ctx.sampleRate));r.stopping=true;
  r.tracks.forEach(t=>t.node.port.postMessage(end))
 }
-function stopVirtual(){
- for(const v of virtual){v.node.onended=null;v.node.stop();v.node.disconnect();if(v.old&&channels[v.i].node===v.old)v.old.connect(channels[v.i].input);if(v.port&&rack===v.oldRack&&channels[v.i].port===v.port)rack.split.connect(channels[v.i].input,v.port-1,0)}
- virtual=[]
-}
-async function soundcheck(){
- if(session||virtual.length)return;
- const files=takes.filter(t=>t.i!==32);if(!files.length)return;
- await enable();
- const buffers=await Promise.all(files.map(async t=>ctx.decodeAudioData(await t.blob.arrayBuffer())));
- if(session||virtual.length||!$('recStatus')||!$('panel').open)return;
- const start=ctx.currentTime+.15;
- for(const [k,t] of files.entries()){
-  const n=channels[t.i],node=ctx.createBufferSource();node.buffer=buffers[k];
-  if(n.node)n.node.disconnect(n.input);
-  if(n.port)rack.split.disconnect(n.input,n.port-1,0);
-  const v={node,i:t.i,old:n.node,port:n.port,oldRack:rack};virtual.push(v);
-  node.connect(n.input);node.start(start);
-  node.onended=()=>{v.done=true;if(virtual.every(x=>x.done))stopVirtual()}
+// Stream the mixer's own PCM / float WAV files, using the BWF sample clock.
+let check=null,checkSource=null;
+const checkClock=seconds=>[Math.floor(seconds/3600),Math.floor(seconds/60)%60,Math.floor(seconds)%60].map(n=>String(n).padStart(2,'0')).join(':');
+async function readCheckHeader(entry){
+ const {file}=entry,d=new DataView(await file.slice(0,1024).arrayBuffer());
+ const str=k=>String.fromCharCode(...new Uint8Array(d.buffer,k,4)),u=k=>d.getUint32(k,true),v=k=>d.getUint16(k,true);
+ const bad=()=>{throw Error('WAV tidak lengkap atau format tidak didukung • '+entry.name)};
+ if(d.byteLength<44||str(0)!=='RIFF'||str(8)!=='WAVE')bad();
+ let rate,bits,offset=null;
+ for(let k=12;k+8<=d.byteLength;){
+  const type=str(k),size=u(k+4);k+=8;
+  if(type==='data'){
+   const step=bits/4;
+   if(!rate||!size||size%step||k+size>file.size||entry.segment&&offset===null)bad();
+   return {...entry,rate,bits,step,offset:offset??0,frames:size/step,data:k}
+  }
+  if(k+size>d.byteLength)bad();
+  if(type==='fmt '){
+   if(size<16)bad();
+   rate=u(k+4);bits=v(k+14);
+   if(v(k+2)!==2||![16,24,32].includes(bits)||v(k)!==(bits===32?3:1)||v(k+12)!==bits/4||rate<8000||rate>192000)bad()
+  }
+  if(type==='bext'&&size>=346){offset=Number(d.getBigUint64(k+338,true));if(!Number.isSafeInteger(offset))bad()}
+  k+=size+(size&1)
  }
+ bad()
+}
+async function readCheckSet(source,s){
+ const items=[];
+ function add(name,value){
+  const m=/^CH-(0[1-9]|[12]\d|3[0-2])(?:-(\d+|recovered-\d+))?\.wav$/i.exec(name);
+  if(m)items.push({name,i:Number(m[1])-1,segment:m[2],value})
+ }
+ if(source.dir){for await(const [name,h] of source.dir.entries())if(h.kind==='file')add(name,h)}
+ else for(const t of source.files)add(t.name,t);
+ if(!items.length)throw Error('Pilih satu folder sesi Mix-… berisi WAV CH-01 sampai CH-32. MAIN LR saja tidak bisa dipisah.');
+ const tracks=new Map();let rate=0;
+ for(let j=0;j<items.length;j+=12){
+  if(check!==s)return;
+  const group=await Promise.all(items.slice(j,j+12).map(async item=>{
+   const file=source.dir?await item.value.getFile():item.value.blob||item.value;
+   if(!file.size)return null;
+   return readCheckHeader({...item,file})
+  }));
+  for(const p of group){
+   if(!p)continue;
+   if(rate&&p.rate!==rate)throw Error('Sample rate WAV berbeda. Pilih satu sesi.');
+   rate=p.rate;
+   if(!tracks.has(p.i))tracks.set(p.i,new Map());
+   const parts=tracks.get(p.i),old=parts.get(p.offset);
+   if(old){
+    if(old.frames!==p.frames||![old,p].some(x=>x.segment?.startsWith('recovered-')))throw Error('Segmen ganda • '+p.name);
+    if(old.segment?.startsWith('recovered-'))continue
+   }
+   parts.set(p.offset,p)
+  }
+  s.progress=Math.min(j+12,items.length)+' / '+items.length
+ }
+ if(!tracks.size)throw Error('Tidak ada WAV input berisi audio.');
+ const rows=[];let total;
+ for(const [i,map] of tracks){
+  const parts=[...map.values()].sort((a,b)=>a.offset-b.offset);let frame=0;
+  for(const p of parts){
+   if(p.offset!==frame)throw Error('Segmen hilang atau tumpang tindih • '+p.name);
+   frame+=p.frames
+  }
+  if(total!=null&&total!==frame)throw Error('Durasi trek berbeda • '+title(i)+'. Periksa kelengkapan sesi.');
+  total=frame;rows.push({i,parts})
+ }
+ return {rows:rows.sort((a,b)=>a.i-b.i),rate,total}
+}
+async function checkBuffer(row,at,count,rate){
+ const b=ctx.createBuffer(2,count,rate),left=b.getChannelData(0),right=b.getChannelData(1);
+ let pos=0;
+ while(pos<count){
+  const frame=at+pos,p=row.parts.find(x=>frame>=x.offset&&frame<x.offset+x.frames);
+  const n=Math.min(count-pos,p.offset+p.frames-frame),start=p.data+(frame-p.offset)*p.step;
+  const bytes=await p.file.slice(start,start+n*p.step).arrayBuffer();
+  if(bytes.byteLength!==n*p.step)throw Error('Baca SSD terputus • '+p.name);
+  const d=new DataView(bytes);
+  for(let c=0;c<2;c++){
+   const a=c?right:left;
+   for(let j=0,k=c*p.step/2;j<n;j++,k+=p.step){
+    if(p.bits===16)a[pos+j]=d.getInt16(k,true)/32768;
+    else if(p.bits===24)a[pos+j]=(d.getUint16(k,true)+(d.getInt8(k+2)<<16))/8388608;
+    else{const x=d.getFloat32(k,true);a[pos+j]=Number.isFinite(x)?x:0}
+   }
+  }
+  pos+=n
+ }
+ return b
+}
+function checkPosition(s){
+ return s.start==null?s.from:Math.min(s.total,s.from+Math.max(0,Math.floor((ctx.currentTime-s.start)*s.rate)))
+}
+function clearCheckQueue(s){
+ s.token++;clearInterval(s.timer);s.loading=false;
+ for(const node of s.nodes){node.onended=null;node.stop();node.disconnect()}
+ s.nodes.clear()
+}
+function stopVirtual(message){
+ const s=check;if(!s)return;
+ check=null;clearCheckQueue(s);virtual=[];
+ if(s.isolated)for(const n of channels){
+  n.live.gain.cancelScheduledValues(ctx.currentTime);n.live.gain.setTargetAtTime(1,ctx.currentTime,.008)
+ }
+ $('rec').textContent=recoveries.length?'Recorder • Pulihkan':'Recorder';$('rec').classList.remove('checking');
+ render();if($('panel').open&&$('recStatus'))recUI();
+ if(typeof message==='string')warn(message)
+}
+function checkFailure(s,e){
+ if(check===s)stopVirtual((e.message||'Gagal membaca WAV')+(s.isolated?' • Input live kembali aktif.':''))
+}
+async function pumpCheck(s){
+ if(check!==s||s.loading||s.paused)return;
+ const token=s.token;s.loading=true;
+ const active=()=>check===s&&s.token===token;
+ try{
+  while(active()&&s.next<s.total&&s.next-checkPosition(s)<s.rate*3){
+   const at=s.next,n=Math.min(s.rate,s.total-at);
+   const buffers=await Promise.all(s.rows.map(row=>checkBuffer(row,at,n,s.rate)));
+   if(!active())return;
+   if(s.start==null)s.start=ctx.currentTime+.18;
+   const time=s.start+(at-s.from)/s.rate;
+   if(time<ctx.currentTime+.01)throw Error('Pembacaan WAV terlambat. Periksa SSD.');
+   for(let j=0;j<s.rows.length;j++){
+    const node=ctx.createBufferSource();node.buffer=buffers[j];node.connect(channels[s.rows[j].i].input);
+    node.onended=()=>{
+     node.disconnect();s.nodes.delete(node);
+     if(!active())return;
+     if(!s.nodes.size&&s.next===s.total)stopVirtual('Soundcheck selesai • Input live kembali aktif.');
+     else pumpCheck(s)
+    };
+    s.nodes.add(node);node.start(time)
+   }
+   s.next+=n
+  }
+ }catch(e){if(active())checkFailure(s,e)}
+ finally{if(active())s.loading=false}
+}
+function setCheckPosition(s,frame,paused){
+ if(check!==s||!s.rows)return;
+ clearCheckQueue(s);s.from=s.next=Math.min(s.total-1,Math.max(0,Math.round(frame)));s.start=null;s.paused=paused;
+ if(!paused){s.timer=setInterval(()=>pumpCheck(s),300);pumpCheck(s)}
+}
+async function startCheck(source){
+ if(session||preparing||check||restoring)return;
+ const s=check={source,nodes:new Set(),token:0,progress:''};
+ try{
+  await enable();if(check!==s)return;
+  $('rec').classList.add('checking');$('rec').textContent='Soundcheck';recUI();
+  const set=await readCheckSet(source,s);if(check!==s)return;
+  Object.assign(s,set);checkSource=source;virtual=s.rows;
+  for(const n of channels)n.live.gain.setTargetAtTime(0,ctx.currentTime,.006);
+  s.isolated=true;setCheckPosition(s,0,false);render();
+  if($('recStatus')&&$('panel').open)recUI()
+ }catch(e){checkFailure(s,e)}
+}
+async function pickCheck(){
+ if(window.showDirectoryPicker){
+  try{
+   const dir=await showDirectoryPicker({mode:'read',id:'soundcheck'});
+   return startCheck({dir,name:dir.name})
+  }catch(e){if(e.name==='AbortError')return;if(e.name!=='SecurityError')throw e}
+ }
+ const f=document.createElement('input');f.type='file';f.multiple=true;f.webkitdirectory=true;
+ f.onchange=()=>{
+  const files=[...f.files].filter(x=>!x.webkitRelativePath||x.webkitRelativePath.split('/').length===2);
+  if(files.length)startCheck({files,name:files[0].webkitRelativePath.split('/')[0]});
+  else warn('Pilih satu subfolder sesi Mix-…')
+ };f.click()
+}
+function soundcheck(){return startCheck({files:takes.map(t=>({name:trackName(t.i)+'.wav',blob:t.blob})),name:'RAM'})}
+function checkUI(root,status,s){
+ const box=block(root,'Virtual Soundcheck • '+s.source.name),row=line(box);
+ action(row,s.rows?'■ Stop • Kembali live':'Batalkan',()=>stopVirtual(),'danger');
+ if(!s.rows){refreshWhile(()=>status.textContent='Memeriksa WAV… '+s.progress);return}
+ const play=action(row,'Ⅱ Jeda',async()=>{
+  if(s.paused)await enable();
+  setCheckPosition(s,checkPosition(s),!s.paused)
+ },'on');
+ action(row,'↺ Dari awal',()=>setCheckPosition(s,0,false));
+ const seek=elem('input',box);seek.type='range';seek.min=0;seek.max=s.total-1;seek.step=1;seek.style.width='100%';seek.setAttribute('aria-label','Posisi soundcheck');
+ let seeking=false;seek.oninput=()=>seeking=true;seek.onchange=()=>{seeking=false;setCheckPosition(s,+seek.value,s.paused)};
+ seek.onpointercancel=()=>seeking=false;
+ elem('p',box,'Semua input live dibisukan sampai Stop atau akhir sesi. Tutup panel ini untuk mixing. MAIN LR tidak diputar.');
+ const map=elem('div',box,null,'checkMap');
+ for(const t of s.rows)elem('span',map,trackName(t.i)+' → '+title(t.i));
+ refreshWhile(()=>{
+  play.textContent=s.paused?'▶ Lanjut':'Ⅱ Jeda';
+  if(!seeking)seek.value=checkPosition(s);
+  status.textContent=(s.paused?'Jeda':s.start==null?'Memuat…':'▶')+' • '+checkClock(seek.value/s.rate)+' / '+checkClock(s.total/s.rate)+' • '+s.rows.length+' trek • '+s.rate+' Hz'
+ })
 }
 function recUI(){
  const root=panelPro('Recorder • Multitrack','Recorder');
  const status=elem('output',root);status.id='recStatus';
  const run=session,views=[];
+ if(check){checkUI(root,status,check);return}
  if(run){
   action(line(root),'Stop & simpan take',recordStop,'danger');
   elem('p',root,run.meta.ids.length+' trek • '+run.meta.bits+' bit • '+recTaps[recTap]+' • '+(run.meta.dir?run.meta.seconds+' dtk/bagian • '+run.meta.id:'RAM'));
@@ -2905,6 +3089,11 @@ function recUI(){
    const row=line(root);elem('span',row,m.id);
    action(row,'Pulihkan WAV + RPP',async b=>{b.disabled=true;try{await restoreRun(m)}finally{b.disabled=false}},'on')
   }
+  const audition=block(root,'Virtual Soundcheck'),bar=line(audition);
+  action(bar,'▶ Buka sesi SSD',pickCheck,'on');
+  if(lastTake?.dir&&lastTake.ids.some(i=>i<32))action(bar,'▶ Putar take terakhir',()=>startCheck({dir:lastTake.dir,name:lastTake.id}));
+  if(checkSource&&checkSource.name!=='RAM'&&checkSource.dir!==lastTake?.dir)action(bar,'↺ Putar lagi',()=>startCheck(checkSource));
+  elem('p',audition,'Pilih subfolder Mix-… untuk langsung memutar WAV ke channel asal. Input live dibisukan hingga Stop atau akhir sesi. MAIN LR dilewati.');
   const dest=line(root);
   action(dest,'RAM',()=>{if(!preparing){recFolder=null;recUI()}},!recFolder?'on':'');
   if(window.showDirectoryPicker)action(dest,recFolder?'Folder • '+recFolder.name:'Pilih folder SSD / HDD',async()=>{
@@ -2925,7 +3114,7 @@ function recUI(){
   paintArms();
   if(takes.length){
    const b=block(root,'Take terakhir'),actions=line(b);
-   if(takes.some(t=>t.i<32)){action(actions,'Virtual soundcheck',soundcheck);action(actions,'Stop playback',stopVirtual)}
+   if(takes.some(t=>t.i<32)){action(actions,'Virtual soundcheck',soundcheck);}
    action(actions,'↓ Mix.rpp',()=>download(project(lastTake),'Mix.rpp'));
    for(const t of takes){
     const name=trackName(t.i)+'.wav';action(b,'↓ '+name,()=>download(t.blob,name))
@@ -2942,7 +3131,7 @@ function recUI(){
  },100)
 }
 scanRecovery();
-window.addEventListener('beforeunload',e=>{if(session||preparing||takes.length){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(session||preparing||takes.length||check){e.preventDefault();e.returnValue=''}});
 $('panel').addEventListener('close',()=>{if($('panel').open)return;releaseScope();cleanupTools();clearInterval(liveTimer)});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>warn('Cache offline tidak tersedia.'));
 
@@ -3007,6 +3196,7 @@ if(resumeIO&&!audioPaused){
  reconnectIO().catch(()=>{restoring=false;statusUI();warn('Audio belum tersambung. Periksa Routing.')})
 }
 function adjustWheel(e,el){
+ if(el?.getAttribute('aria-label')==='Posisi soundcheck'&&check?.rows&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setCheckPosition(check,+el.value+Math.sign(e.deltaY)*check.rate*(e.shiftKey?1:5),check.paused);return}
  if(!el||el.disabled||!e.deltaY||e.ctrlKey||e.metaKey||lock||restoring||e.defaultPrevented)return;
  e.preventDefault();
  const old=+el.value,step=+el.step||1,span=+el.max-Number(el.min||0);
