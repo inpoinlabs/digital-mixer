@@ -59,6 +59,39 @@ dialog:has(#io){width:min(840px,97vw);max-height:93dvh;padding:16px}
 #io select option{background:#171a20;color:white}
 #io .box button{margin:2px 0}
 #io .box select:disabled{opacity:.7}
+/* Color is an orientation aid. The label and state remain visible independently. */
+body{background:#080c13;--a:#3ce8ce}
+header{background:linear-gradient(105deg,#131f2c,#151927 64%,#131d29);border-color:#2a3849}
+header button:nth-of-type(2){color:#71caff}
+header button:nth-of-type(3){color:#ca9bff}
+header button:nth-of-type(4){color:#66e4b2}
+header button:nth-of-type(5){color:#ffd080}
+#bank article{accent-color:var(--ch);background:linear-gradient(180deg,color-mix(in srgb,var(--ch) 12%,#151c28),#1a212d 31%,#141a23 85%,color-mix(in srgb,var(--ch) 9%,#141a23));border-top:3px solid var(--ch)}
+#bank article:hover{border-color:var(--ch)}
+#bank .name{color:var(--ch);font-weight:800;border:0}
+#bank .src{color:#d1dbe7;background:#111925}
+#bank article>button:last-child{background:color-mix(in srgb,var(--ch) 16%,#101720);border-color:color-mix(in srgb,var(--ch) 48%,#101720);color:var(--ch)}
+#bank article>button:last-child:hover{background:var(--ch);color:#081019}
+#bank .zero,.pan b{color:var(--ch)}
+#bank canvas{border-radius:3px}
+#buses{background:#101621}
+#buses button{color:var(--ch);border:1px solid color-mix(in srgb,var(--ch) 30%,#151922);background:color-mix(in srgb,var(--ch) 10%,#111621)}
+#buses button:hover{border-color:var(--ch)}
+#buses .on{color:#071621;background:var(--ch)}
+#master{--a:var(--ch);background:linear-gradient(155deg,color-mix(in srgb,var(--ch) 12%,#141c2a),#111721 51%,#192131)}
+#master output,#master h3,#mix,#mode{color:var(--ch)}
+#mix{border-color:var(--ch);background:#131b27}
+#io .box:first-child{--a:#52daff}
+#io .box:last-child{--a:#cc9aff}
+#io .box{border-left:3px solid var(--a)}
+#io .box select{border-color:color-mix(in srgb,var(--a) 55%,#20242c)}
+#io h3{color:#ffc46e}
+#io .map b{color:var(--ch)}
+#io .pairs label{color:var(--ch)}
+#io .pairs select{color:#edf2f6}
+#io .map select:nth-child(2){color:#77dcff}
+#io .map select:nth-child(3){color:#d4baff}
+#io select option,#mix option{background:#181f29;color:white}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
@@ -152,8 +185,11 @@ function rail(i,v){
 function level(i,v){if(i<0)state.main[bus].vol=v;else state.ch[i].vol[bus]=v;$('v'+i).textContent=fmt(v);sync()}
 function flip(i,k,b){let c=i<0?state.main[bus]:state.ch[i];c[k]=!c[k];b.classList.toggle('on',c[k]);sync()}
 function button(i,k,on){return `<button class="${k} ${on?'on':''}" onclick="flip(${i},'${k}',this)">${k.toUpperCase()}</button>`}
+const colors=['#4ae4f6','#59aaff','#9e9aff','#d492ff','#f797d5','#ffb365','#f2d567','#6ae3a3',
+ '#66e0c9','#67c8ff','#849fff','#b9a1ff','#efa0ff','#ffac89','#ffd675','#b4e779'];
+const busColors=['#3ce8ce','#65c6ff','#a296ff','#e299ff','#ffa9cf','#ffbf69','#90e692'];
 function draw(i,canvas){
- let g=canvas.getContext('2d'),w=canvas.width=600,h=canvas.height=230;g.strokeStyle='#38e5d2';g.lineWidth=5;g.beginPath();
+ let g=canvas.getContext('2d'),w=canvas.width=600,h=canvas.height=230;g.strokeStyle=colors[i];g.lineWidth=6;g.beginPath();
  let freq=Float32Array.from({length:w},(_,j)=>20*1000**(j/w)),line=new Float32Array(w);
  if(ctx)for(let e of channels[i].eq){let mag=new Float32Array(w);e.getFrequencyResponse(freq,mag,new Float32Array(w));mag.forEach((v,k)=>line[k]+=20*Math.log10(v))}
  line.forEach((y,x)=>g.lineTo(x,h/2-y*h/36));g.stroke()
@@ -161,11 +197,12 @@ function draw(i,canvas){
 function page(n){start=n;$('bank').scrollLeft=0;render()}
 function setBus(n){bus=n;if(ctx)monitor();sync();render()}
 function render(){
+ for(let id of ['master','mix','mode'])$(id).style.setProperty('--ch',busColors[bus]);
  $('muted').hidden=!quiet;
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
- $('buses').innerHTML=labels.map((l,k)=>`<button class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
- $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
+ $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
+ $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
  for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
@@ -397,12 +434,12 @@ function refreshIO(){
  let ports=[['off','Off'],...list(countOut,i=>[String(i+1),'OUT '+(i+1)]),...list(Math.floor(countOut/2),i=>[(2*i+1)+'+'+(2*i+2),'OUT '+(2*i+1)+'/'+(2*i+2)])];
  $('busPatch').replaceChildren();
  labels.forEach((l,k)=>{
-   let box=document.createElement('label');box.textContent=l;
+   let box=document.createElement('label');box.textContent=l;box.style.setProperty('--ch',busColors[k]);
    box.append(pick(l+' output',ports,patch[k],v=>{patch[k]=v;repatch()}));$('busPatch').append(box)
  });
  $('mapRows').replaceChildren();
  channels.forEach((n,i)=>{
-  let row=document.createElement('div');row.className='map';row.id='map'+i;
+  let row=document.createElement('div');row.className='map';row.id='map'+i;row.style.setProperty('--ch',colors[i]);
   let b=document.createElement('b');b.textContent=nameOf(i);b.title=title(i);row.append(b);
   let opts=[['0','Off'],...list(rack?.size||0,k=>[String(k+1),'IN '+(k+1)])];
   if(n.stream||n.audio)opts.unshift(['local',n.audio?'File':'Mic']);
