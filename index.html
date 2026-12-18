@@ -6,12 +6,12 @@
 *{box-sizing:border-box}body{margin:0;background:#090c10;color:#edf2f6;font:14px Arial,sans-serif;font-variant-numeric:tabular-nums;--a:#38e5d2;accent-color:var(--a);color-scheme:dark}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
 header,nav,footer{padding:0 16px;background:#191e24;border-bottom:1px solid #363b43;overflow:auto;white-space:nowrap}
-header{height:60px}strong{font-size:19px;letter-spacing:1px;margin-right:3vw}em{color:var(--a);font-style:normal}svg{vertical-align:middle}
+header{height:86px}strong{font-size:19px;letter-spacing:1px;margin-right:3vw}em{color:var(--a);font-style:normal}svg{vertical-align:middle}
 button,input,select{font:inherit;color:inherit}button,select,input[type=text]{padding:9px 13px;cursor:pointer;border:1px solid #434b55;border-radius:5px;background:linear-gradient(#323943,#232931);font-weight:bold;white-space:nowrap}
 button:hover{border-color:#a5b2ba}button:active{transform:translateY(1px)}.on{background:var(--a);color:#081616;border-color:var(--a)}.mute.on{background:#f24b54;color:white;border-color:#ff7575}.solo.on{background:#ffd34d;border-color:#ffd34d}
 header button{background:none;border-color:transparent;color:#c5ccd4}header .active{color:var(--a);border-radius:0;border-bottom:3px solid;height:100%}
 #power{margin-left:auto;border-color:#46535c}nav{height:54px;background:#101419}nav small{margin-left:auto}
-main{height:calc(100dvh - 148px);min-height:520px;display:flex;gap:7px;padding:8px}
+main{height:calc(100dvh - 174px);min-height:520px;display:flex;gap:7px;padding:8px}
 #bank{display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:repeat(8,minmax(110px,1fr));gap:5px;overflow:auto;flex:1;scroll-snap-type:x proximity}
 article,aside{background:linear-gradient(110deg,#222830,#171c22);border:1px solid #353d46;border-radius:7px;display:flex;flex-direction:column;align-items:stretch;padding:8px;gap:9px;min-width:0;scroll-snap-align:start}
 article:hover{border-color:#556571}article button{padding:8px 2px;font-size:12px;overflow:hidden;text-overflow:ellipsis}
@@ -29,7 +29,7 @@ canvas{width:100%;display:block;background-color:#0f1419;background-image:linear
 output{text-align:center;font:bold 15px monospace;color:#dfebf5;background:#10151a;padding:9px;border-radius:4px}
 aside{width:90px;justify-content:center;gap:12px}aside button{padding:15px 0;font-size:12px}#master{width:14%;min-width:130px;border-top:3px solid var(--a);text-align:center;padding-top:18px}#master .rail{margin:20px 0}#master .led{width:14px}
 footer{height:34px;font-size:12px;color:#b4bec8}small{color:#aebac6}dialog{background:#1c222a;border:1px solid #4c5866;border-radius:12px;width:min(510px,96vw);padding:20px}dialog::backdrop{background:#030609bb}dialog canvas{height:150px}dialog .row{margin:12px 0;flex-wrap:wrap}dialog input[type=range]{flex:3}dialog audio{width:100%}h2{margin:4px 0 18px;font-size:20px}p{color:#c5d1da;line-height:1.5;overflow-wrap:anywhere}
-@media(max-width:760px){header,nav,footer{padding:0 6px;gap:4px}strong{font-size:14px;margin:0}header button,nav button,select{padding:9px 6px;font-size:12px}header{height:50px}nav{height:46px}nav small,aside,header .active{display:none}main{height:calc(100dvh - 130px);padding:4px;gap:4px}#master{width:101px;min-width:101px;padding:5px}#master .rail{gap:2px}#master .led{width:8px}#bank{grid-template-columns:repeat(8,minmax(109px,1fr))}#power{order:-1}article{padding:5px}footer{font-size:11px}}
+@media(max-width:760px){header,nav,footer{padding:0 6px;gap:4px}strong{font-size:14px;margin:0}header button,nav button,select{padding:9px 6px;font-size:12px}header{height:70px}nav{height:46px}nav small,aside,header .active{display:none}main{height:calc(100dvh - 150px);padding:4px;gap:4px}#master{width:101px;min-width:101px;padding:5px}#master .rail{gap:2px}#master .led{width:8px}#bank{grid-template-columns:repeat(8,minmax(109px,1fr))}#power{order:-1}article{padding:5px}footer{font-size:11px}}
 dialog:has(#io){width:min(840px,97vw);max-height:93dvh;padding:16px}
 #io{font-size:13px;clear:both}
 #io p{margin:8px 0}
@@ -178,17 +178,17 @@ dialog:has(#pro){width:min(960px,97vw);padding:18px;max-height:94dvh;background:
  .block,dialog:has(#pro){padding:10px}
  .mrow{grid-template-columns:50px 1fr 46px 44px 32px;gap:4px;font-size:10px}
 }
-header .brand{display:flex;align-items:center;gap:10px;margin-right:16px;color:#fff;flex:none}
-.brand h1{font:bold 18px/21px system-ui;letter-spacing:1.3px;margin:0}
-.brand small{display:block;font:10px/13px system-ui;color:#b5c4d8}
+header .brand{display:flex;align-items:center;gap:13px;margin-right:22px;color:#fff;flex:none}
+.brand h1{font:750 25px/29px system-ui;letter-spacing:1.4px;margin:0 0 3px}
+.brand small{display:block;font:12px/16px system-ui;color:#c1ccdb}
 .brand a{color:#65e8dc;text-decoration:none}
 .brand a:hover,.brand a:focus-visible{text-decoration:underline}
 nav [hidden]{display:none}
 @media(min-width:761px){#mix{display:none}}
-@media(max-width:760px){header .brand{order:-3;gap:5px;margin:0 3px 0 0}.brand h1{font-size:15px;line-height:18px}.brand small{font-size:9px;line-height:12px}.brand svg{width:22px}header #power{order:-2;margin:0}header .more{order:-1}}
+@media(max-width:760px){header .brand{order:-3;gap:5px;margin:0 3px 0 0}.brand h1{font-size:20px;line-height:23px}.brand small{font-size:10px;line-height:14px}.brand svg{width:28px}header #power{order:-2;margin:0}header .more{order:-1}}
 @media(max-width:390px){.brand svg{display:none}}
 </style>
-<header><div class="brand"><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1><small>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer">Muhammad Dimas Saputro</a></small><small>Inpoin Labs - Ngawi, Indonesia</small></div></div>
+<header><div class="brand"><svg width="42" height="38" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1><small>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer">Muhammad Dimas Saputro</a></small><small>Inpoin Labs - Ngawi, Indonesia</small></div></div>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button onclick="metersUI()">Meters</button><button onclick="recUI()" id="rec">Recorder</button><button class="more" onclick="studio()">Studio</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
 <nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button hidden class="transport" onclick="playAll()">▶︎ Play</button><button hidden class="transport" onclick="pauseAll()">II Pause</button><button onclick="channel()">Channel</button><button onclick="dynamicsUI()">Dynamics</button><button onclick="outputUI()">Output</button><button onclick="groupsUI()">Groups</button><button onclick="undoMix(-1)" title="Undo">↶</button><button onclick="undoMix(1)" title="Redo">↷</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
 <main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
