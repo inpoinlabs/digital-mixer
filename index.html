@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#111823"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><title>Inpoin Labs • Digital Mixer</title>
+<meta name="theme-color" content="#111823"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="mark.svg"><title>DIGITAL MIXER</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#090c10;color:#edf2f6;font:14px Arial,sans-serif;font-variant-numeric:tabular-nums;--a:#38e5d2;accent-color:var(--a);color-scheme:dark}
 header,nav,footer,.row{display:flex;align-items:center;gap:8px}
@@ -178,10 +178,19 @@ dialog:has(#pro){width:min(960px,97vw);padding:18px;max-height:94dvh;background:
  .block,dialog:has(#pro){padding:10px}
  .mrow{grid-template-columns:50px 1fr 46px 44px 32px;gap:4px;font-size:10px}
 }
+header .brand{display:flex;align-items:center;gap:10px;margin-right:16px;color:#fff;flex:none}
+.brand h1{font:bold 18px/21px system-ui;letter-spacing:1.3px;margin:0}
+.brand small{display:block;font:10px/13px system-ui;color:#b5c4d8}
+.brand a{color:#65e8dc;text-decoration:none}
+.brand a:hover,.brand a:focus-visible{text-decoration:underline}
+nav [hidden]{display:none}
+@media(min-width:761px){#mix{display:none}}
+@media(max-width:760px){header .brand{order:-3;gap:5px;margin:0 3px 0 0}.brand h1{font-size:15px;line-height:18px}.brand small{font-size:9px;line-height:12px}.brand svg{width:22px}header #power{order:-2;margin:0}header .more{order:-1}}
+@media(max-width:390px){.brand svg{display:none}}
 </style>
-<header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
+<header><div class="brand"><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1><small>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer">Muhammad Dimas Saputro</a></small><small>Inpoin Labs - Ngawi, Indonesia</small></div></div>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button onclick="metersUI()">Meters</button><button onclick="recUI()" id="rec">Recorder</button><button class="more" onclick="studio()">Studio</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
-<nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button onclick="playAll()">▶︎ Play</button><button onclick="pauseAll()">II Pause</button><button onclick="channel()">Channel</button><button onclick="dynamicsUI()">Dynamics</button><button onclick="outputUI()">Output</button><button onclick="groupsUI()">Groups</button><button onclick="undoMix(-1)" title="Undo">↶</button><button onclick="undoMix(1)" title="Redo">↷</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
+<nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button hidden class="transport" onclick="playAll()">▶︎ Play</button><button hidden class="transport" onclick="pauseAll()">II Pause</button><button onclick="channel()">Channel</button><button onclick="dynamicsUI()">Dynamics</button><button onclick="outputUI()">Output</button><button onclick="groupsUI()">Groups</button><button onclick="undoMix(-1)" title="Undo">↶</button><button onclick="undoMix(1)" title="Redo">↷</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
 <main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
 <footer><span id="saveState" role="status">Simpan otomatis</span> · <em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
 <div id="toast" hidden role="status"></div><dialog id="panel"><button style="float:right" onclick="panel.close()">✕</button><section id="body"></section></dialog>
@@ -235,11 +244,55 @@ function init(){
  });sync();statusUI();tick();
 }
 function statusUI(){
- let on=ctx?.state==='running';$('power').textContent=on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
+ let on=ctx?.state==='running';$('power').textContent=restoring?'Menghubungkan…':resumeIO?'◉ Audio + I/O':on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
  if(ctx)$('rate').textContent=ctx.sampleRate/1000+' kHz • '+(fixed?countOut+' OUT'+(quiet?' • MUTED':''):'STEREO');
 }
 async function enable(){init();await ctx.resume();statusUI()}
-async function togglePower(){if(ctx?.state==='running'){pauseAll();await ctx.suspend()}else await enable()}
+let resumeIO=false,restoring=false;
+async function togglePower(){
+ if(restoring)return;
+ if(ctx?.state==='running'&&!resumeIO){pauseAll();await ctx.suspend();return}
+ if(!resumeIO)return enable();
+ init();restoring=true;const prior=quiet,errors=[];
+ document.querySelectorAll('header,nav,main').forEach(el=>el.inert=true);
+ $('power').textContent='Menghubungkan…';
+ try{
+  silence(true);await enable();
+  if(pendingOutput&&links.out){
+   try{
+    await ctx.setSinkId(links.out);
+    if(capacity()!==countOut)throw Error();
+    pendingOutput=false;wire()
+   }catch{errors.push('output')}
+  }
+  const capture=(id,multi)=>navigator.mediaDevices.getUserMedia({audio:{...rawCapture,...(multi?{channelCount:{ideal:32}}:{}),...(id?{deviceId:{exact:id}}:{})}});
+  if(!rack&&links.rack!=='display'&&(links.rackActive||links.inputs.some(v=>v?.port&&v.key===links.rack))){
+   let stream;
+   try{
+    stream=await capture(links.rack==='default'?'':links.rack,true);useRack(stream);restorePorts();
+    if(links.inputs.some((v,i)=>v?.port&&v.key===links.rack&&!channels[i].port))errors.push('port USB')
+   }catch{if(rack?.stream!==stream)stream?.getTracks().forEach(t=>t.stop());errors.push('input USB')}
+  }
+  let denied=false;
+  for(const [i,ref] of links.inputs.entries()){
+   const n=channels[i];
+   if(n.node||n.port||typeof ref?.capture!=='string'||denied)continue;
+   let stream;
+   try{
+    stream=await capture(ref.capture,false);
+    const track=stream.getAudioTracks()[0],node=ctx.createMediaStreamSource(stream);
+    node.connect(n.input);Object.assign(n,{node,stream,choiceKey:ref.key,inputName:track.label||ref.label});
+    track.onended=()=>{if(n.stream===stream)clearInput(i,true)}
+   }catch(e){stream?.getTracks().forEach(t=>t.stop());errors.push(title(i));denied=e.name==='NotAllowedError'}
+  }
+  if(errors.length)warn('Periksa Routing • belum tersambung: '+errors.join(', '));
+  else if(!prior)silence(false)
+ }finally{
+  resumeIO=restoring=false;document.querySelectorAll('header,nav,main').forEach(el=>el.inert=false);
+  $('power').title='';statusUI();render();changed()
+ }
+}
+
 const targets=new WeakMap();function param(p,v){if(targets.get(p)===v)return;targets.set(p,v);p.setTargetAtTime(v,ctx.currentTime,.009)}
 function sync(){
  changed();
@@ -506,12 +559,13 @@ function render(){
  upgrade(state);
  for(let id of ['master','mix','mode'])$(id).style.setProperty('--ch',busColors[bus]);
  $('muted').hidden=!(quiet||pendingOutput);
+ for(const b of document.querySelectorAll('.transport'))b.hidden=!channels.some(c=>c.audio);
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
  $('bank').innerHTML=list(8,k=>{let i=visibleInputs()[k],c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Spektrum setelah EQ • Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan" title="Klik atau ketuk dua kali untuk kembali ke tengah">PAN · <b id="p${i}">${panText(c.pan)}</b><input id="pan${i}" aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
  for(const i of visibleInputs()){$('n'+i).textContent=nameOf(i);if(links.inputs[i]&&!channels[i]?.node&&!channels[i]?.port){
-   const ref=links.inputs[i],btn=$('n'+i).nextElementSibling;btn.textContent=ref.port?'↻ IN '+ref.port:'↻ Input';btn.title=ref.label+' • Hubungkan ulang'
+   const ref=links.inputs[i],btn=$('n'+i).nextElementSibling;btn.textContent=ref.port?'↻ IN '+ref.port:ref.label.startsWith('File · ')?'↻ Input':'↻ '+ref.label;btn.title=ref.label+' • Hubungkan ulang'
   }
   if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}setupPan(i);bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
@@ -520,7 +574,7 @@ function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
 function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
 function clearInput(i,retain=false){if(virtual.length)stopVirtual();
- if(!retain){links.inputs[i]=null;changed()}
+ if(!retain){forgetPick('ch'+i);links.inputs[i]=null;changed()}
  let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
  n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;render()
@@ -554,7 +608,7 @@ function choice(el){
  const mapped=$(el.id+'Pair');
  if(mapped?.dataset.key===key&&mapped.value){
    const rec=availableInputs().find(x=>x.deviceId===mapped.value);
-   if(rec)return {id:rec.deviceId,pair:rec.label}
+   if(rec)return {id:rec.deviceId,pair:rec.label};return {error:'Pasangan rekaman tersimpan belum tersedia.'}
  }
  const pair=cablePair(d.label);
  if(pair)return {id:pair.deviceId,pair:pair.label};
@@ -566,12 +620,13 @@ function describeSource(el){
  if(!hint||!btn)return;
  const mapping=$(el.id+'Pair');
  if(mapping){
-   const prev=mapping.dataset.key===el.value?mapping.value:'';
+   const ref=pickRef(el);
+   const prev=mapping.dataset.key===el.value?mapping.value:ref?.key===el.value?ref.pair||'':'';
    mapping.dataset.key=el.value;
    mapping.hidden=!el.value.startsWith('play:')||!availableInputs().length;
    mapping.replaceChildren(new Option('Otomatis • pilih pasangan rekaman…',''));
    availableInputs().forEach((d,i)=>mapping.add(new Option(d.label||'Input '+(i+1),d.deviceId)));
-   if(availableInputs().some(d=>d.deviceId===prev))mapping.value=prev;
+   if(prev&&el.value.startsWith('play:'))restoreChoice(mapping,prev);
    mapping.onchange=()=>describeSource(el)
  }
  const c=choice(el);
@@ -608,7 +663,7 @@ function source(i){
  $('currentInput').textContent='Aktif · '+(n?.port?'IN '+n.port+' · '+rack.label:n?.inputName||n?.file&&n.audio&&n.file||'Belum ada input');
  const ref=links.inputs[i];
  if(ref&&!n?.node&&!n?.port)$('currentInput').textContent='Terakhir · '+ref.label+(ref.port?' • Hubungkan kembali lewat Routing.':' • Hubungkan atau pilih ulang sumber.');
- scan({input:n?.choiceKey??(ref?.port?'':ref?.key||'')})
+ scan({input:pickRef($('chDev'))?.key??n?.choiceKey??(ref?.port?'':ref?.key||'')})
 }
 async function mic(i,b){
  const sel=$('chDev'),key=sel.value,c=choice(sel);
@@ -623,8 +678,9 @@ async function mic(i,b){
   await enable();
   if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   const track=s.getAudioTracks()[0],node=ctx.createMediaStreamSource(s);
-  clearInput(i);let n=channels[i];n.stream=s;n.node=node;n.choiceKey=c.pair?c.id:key;n.inputName=c.share?'Audio PC':track.label||'Mic';
-  links.inputs[i]={key:n.choiceKey,label:n.inputName,port:0};changed();
+  clearInput(i);let n=channels[i];n.stream=s;n.node=node;n.choiceKey=key;n.inputName=c.share?'Audio PC':track.label||'Mic';
+  rememberPick(sel);
+  links.inputs[i]={key,label:n.inputName,port:0,capture:c.share?null:c.id||''};changed();
   if(c.share||c.pair)state.ch[i].mute=true;
   node.connect(n.input);track.onended=()=>{if(n.stream===s)clearInput(i,true)};
   sync();render();$('panel').close()
@@ -687,7 +743,7 @@ function silence(v){
 }
 function indicate(){
  if(!$('io'))return;
- if(pendingOutput)messageIO('Output tersimpan belum aktif. Pilih perangkat lalu klik Terapkan output.');
+ if(pendingOutput)messageIO('Output tersimpan belum aktif. Klik Audio + I/O atau Terapkan output.');
  $('monitorMode').className=fixed?'':'on';$('portMode').className=fixed?'on':'';
  $('stopOut').className=quiet?'mute on':'mute';$('stopOut').textContent=quiet?'Buka output':'Mute semua';
  $('outState').textContent=(fixed?'USB • '+countOut+' OUT':'Stereo • Monitor '+labels[bus])+(quiet?' • Semua output di-mute':'');
@@ -706,7 +762,7 @@ function repatch(){
  quiet=true;wire();indicate();messageIO('Pemetaan berubah. Periksa level sebelum membuka output.')
 }
 function releaseRack(retain=false){
- if(!retain){links.rack=links.selectedIn='';links.inputs=links.inputs.map(v=>v?.port?null:v);changed()}
+ if(!retain){forgetPick('rack');links.rackActive=false;links.rack=links.selectedIn='';links.inputs=links.inputs.map(v=>v?.port?null:v);changed()}
  if(!rack)return;
  channels.forEach((n,i)=>{if(n.port)clearInput(i,retain)});
  rack.split.disconnect();rack.src.disconnect();rack.stream.getTracks().forEach(t=>t.stop());rack=null
@@ -740,9 +796,10 @@ async function openInput(){
   }
   if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   silence(true);useRack(s);s=null;
-  links.rack=links.selectedIn=c.share?'display':rack.id||id||'';
+  rememberPick($('inDev'));links.selectedIn=$('inDev').value;
+  links.rack=c.share?'display':id||rack.id||'';links.rackActive=!c.share;
   restorePorts();changed();
-  await scan({input:links.rack});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
+  await scan({input:links.selectedIn});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
  }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(inputError(e,c.share));messageIO('Input belum terhubung.')}
 }
 async function openOutput(){
@@ -756,7 +813,7 @@ async function openOutput(){
    const fits=v=>v==='main'||v==='off'||v.split('+').every(p=>Number(p)<=countOut);
    patch=patch.map(v=>fits(v)?v:'off');direct=direct.map(v=>fits(v)?v:'off')
   }
-  pendingOutput=false;links.out=links.selectedOut=id;fixed=true;changed();
+  pendingOutput=false;rememberPick($('outDev'));links.out=links.selectedOut=id;fixed=true;changed();
   wire();messageIO('Output siap. Periksa pemetaan sebelum klik Buka output.')
  }catch(e){
   pendingOutput=true;wire();messageIO('Output ditolak ('+e.name+'). Pilih output sistem dan coba lagi.')
@@ -839,7 +896,7 @@ async function chooseOutput(){
    if(el.value!==d.deviceId&&d.deviceId!=='default'){
      el.add(new Option(d.label||'Output pilihan',d.deviceId));el.value=d.deviceId;el.onchange()
    }
-   deviceInfo('Output dipilih. Klik Terapkan output untuk menggunakannya.')
+   links.selectedOut=el.value;rememberPick(el);changed();deviceInfo('Output dipilih. Klik Terapkan output untuk menggunakannya.')
  }catch(e){deviceInfo('Pemilihan output dibatalkan atau diblokir. Coba Izinkan & deteksi.')}
 }
 function queueScan(){
@@ -1033,7 +1090,7 @@ function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, 
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
  row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();loadMix(JSON.parse(localStorage.getItem(key)));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
- let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();resumeIO=false;pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
 // Only mixer parameters and device references are serialized, never live audio.
 const saveKey='inpoinlabs.digital-mixer.session.1';
 const emptyLinks=()=>({inputs:Array(16).fill(null),rack:'',out:'',selectedOut:'',selectedIn:''});
@@ -1042,7 +1099,7 @@ function savedText(label,error=false){
  $('saveState').textContent=label;$('saveState').style.color=error?'#ffb686':'#79e6bd'
 }
 function saveNow(){
- if(!ready||!dirty)return;
+ if(!ready||!dirty||restoring)return;
  clearTimeout(saveTimer);
  try{
   localStorage.setItem(saveKey,JSON.stringify({state,bus,start,chosen,fixed,quiet,countOut,patch,direct,links}));
@@ -1075,26 +1132,40 @@ function recover(){
   ({state,bus,start,fixed,quiet,countOut,patch,direct,links}=s);
   chosen.splice(0,16,...s.chosen);
   pendingOutput=!!links.out;
+  if(!links.picks||typeof links.picks!=='object')links.picks={};
+  resumeIO=!!(pendingOutput||links.rackActive||links.inputs.some(v=>v?.port&&v.key!=='display'||typeof v?.capture==='string'));
+  if(resumeIO){$('power').textContent='◉ Audio + I/O';$('power').title='Aktifkan audio dan hubungkan kembali perangkat tersimpan termasuk mikrofon'}
   savedText('✓ Dipulihkan')
  }catch{savedText('Pengaturan tidak dapat dimuat',true)}
 }
 window.addEventListener('pagehide',saveNow);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+function pickSlot(el){return el.id==='outDev'?'out':el.id==='inDev'?'rack':'ch'+el.dataset.channel}
+function pickRef(el){return links.picks?.[pickSlot(el)]}
+function forgetPick(slot){if(links.picks)delete links.picks[slot]}
+function rememberPick(el){
+ const pair=$(el.id+'Pair');
+ (links.picks??={})[pickSlot(el)]={key:el.value,label:el.selectedOptions[0]?.text||'',pair:pair?.value||'',pairLabel:pair?.selectedOptions[0]?.text||''}
+}
 document.addEventListener('change',e=>{
  const t=e.target;
+ if(['chDevPair','inDevPair'].includes(t.id)){rememberPick($(t.id.slice(0,-4)));changed();saveNow();return}
+ if(['outDev','chDev','inDev'].includes(t.id))rememberPick(t);
  if(t.id==='outDev')links.selectedOut=t.value;
  else if(t.id==='inDev')links.selectedIn=t.value;
  else if(t.id==='chDev'&&t.dataset.channel){
   const i=+t.dataset.channel;
   if(!channels[i]?.node&&!channels[i]?.port)links.inputs[i]={key:t.value,label:t.selectedOptions[0].text,port:0}
  }else return;
- changed()
+ changed();saveNow()
 });
 function restoreChoice(el,key){
  if(key==='default')key='';
  if(!key||el.value===key)return;
  if(![...el.options].some(o=>o.value===key)){
-  const opt=new Option('Tersimpan • belum terdeteksi',key);opt.disabled=true;el.add(opt)
+  const pair=el.id.endsWith('Pair'),ref=pickRef(pair?$(el.id.slice(0,-4)):el);
+  const label=pair?ref?.pairLabel:ref?.key===key?ref.label:null;
+  const opt=new Option((label||'Tersimpan')+' • belum terdeteksi',key);opt.disabled=true;el.add(opt)
  }
  el.value=key;el.title=el.selectedOptions[0].text
 }

@@ -1,4 +1,7 @@
-# Inpoin Digital Mixer
+# DIGITAL MIXER
+
+Developed by [Muhammad Dimas Saputro](https://www.facebook.com/mdimas.aresuki)  
+Inpoin Labs - Ngawi, Indonesia
 
 Mixer 16 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di browser modern. Gunakan HTTPS atau localhost untuk input mikrofon.
 
@@ -29,7 +32,9 @@ Mixer menyimpan perubahan di penyimpanan lokal browser. Setelah refresh, fader, 
 
 Mode **Parametric** mendukung seret titik grafik, sedangkan **Tone Control** menyediakan Gain, High, Mid dan Low. Gain input digunakan di kedua mode.
 
-File dan aliran audio tidak disimpan. Klik ↻ Input untuk memilih ulang file, mikrofon atau berbagi audio. Di Routing, hubungkan kembali perangkat input USB agar pemetaan IN yang cocok kembali aktif. Jika memakai output khusus, klik Terapkan output dan periksa level sebelum membuka output. Saat perangkat belum tersedia, mixer tidak mengalihkan suara ke perangkat lain secara otomatis. Menghapus data situs akan menghapus pengaturan.
+Pilihan perangkat, pasangan kabel virtual dan nomor port disimpan di profil browser yang sama. Setelah refresh, tekan **Audio + I/O** untuk menyambungkan kembali soundcard dan mikrofon yang sebelumnya aktif. Jika perangkat belum tersedia atau izin ditolak, periksa **Routing** dan buka output setelah memeriksa level. Pilihan baru yang belum diterapkan tetap tersimpan di daftar perangkat. File lokal dan berbagi audio tab perlu dipilih ulang. Menghapus data situs menghapus pengaturan.
+
+Kontrol Play dan Pause muncul saat ada file lokal. Pada layar lebar, pilih MAIN LR atau AUX di samping master. Pada layar kecil gunakan menu bus di atas.
 
 ## Routing USB
 
