@@ -46,7 +46,7 @@ Mixer menyimpan perubahan di penyimpanan lokal browser. Setelah refresh, fader, 
 
 Mode **Parametric** mendukung seret titik grafik, sedangkan **Tone Control** menyediakan Gain, High, Mid dan Low. Gain input digunakan di kedua mode.
 
-Pilihan perangkat, pasangan kabel virtual dan nomor port disimpan di profil browser yang sama. Setelah refresh, tekan **Audio + I/O** untuk menyambungkan kembali soundcard dan mikrofon yang sebelumnya aktif. Jika perangkat belum tersedia atau izin ditolak, periksa **Routing** dan buka output setelah memeriksa level. Pilihan baru yang belum diterapkan tetap tersimpan di daftar perangkat. File lokal dan berbagi audio tab perlu dipilih ulang. Menghapus data situs menghapus pengaturan.
+Pilihan perangkat, pasangan kabel virtual dan nomor port disimpan di profil browser yang sama. Saat halaman di-refresh, mixer otomatis mencoba menyambungkan kembali soundcard, kabel virtual, dan mikrofon yang sebelumnya aktif. Audio Off dan Mute tetap dihormati. Jika browser menahan pemutaran, klik **Aktifkan audio** sekali. Pada tab baru, gunakan **Audio + I/O** untuk memulai koneksi. Jika perangkat belum tersedia atau izin ditolak, periksa **Routing** dan buka output setelah memeriksa level. Pilihan baru yang belum diterapkan tetap tersimpan di daftar perangkat. File lokal dan berbagi audio tab perlu dipilih ulang. Menghapus data situs menghapus pengaturan.
 
 Kontrol Play dan Pause muncul saat ada file lokal. Pada layar lebar, pilih MAIN LR atau AUX di samping master. Pada layar kecil gunakan menu bus di atas.
 

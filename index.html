@@ -513,10 +513,10 @@ function init(){
  let split=ctx.createChannelSplitter(2);outs.connect(split);meters=list(2,i=>{let a=meter();split.connect(a,i);return a});
  ctx.onstatechange=statusUI;
  ctx.addEventListener('sinkchange',()=>{
-   if(!busy&&fixed){silence(true);messageIO('Output sistem berubah. Terapkan ulang perangkat.')}
+   if(!busy&&!restoring&&fixed&&(ctx.sinkId!==links.out||capacity()!==countOut)){silence(true);messageIO('Output sistem berubah. Terapkan ulang perangkat.')}
  });
  navigator.mediaDevices?.addEventListener('devicechange',async()=>{
-   queueScan();if(busy||!fixed)return;
+   queueScan();if(busy||restoring||!fixed)return;
    try{
      let dev=await navigator.mediaDevices.enumerateDevices();
      if(capacity()!==countOut||(ctx.sinkId&&!dev.some(d=>d.deviceId===ctx.sinkId))){
@@ -526,20 +526,43 @@ function init(){
  });sync();statusUI();tick();
 }
 function statusUI(){
- let on=ctx?.state==='running';$('power').textContent=restoring?'Menghubungkan…':resumeIO?'◉ Audio + I/O':on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
+ let on=ctx?.state==='running';if(on)awaitGesture=false;$('power').textContent=restoring?'Menghubungkan…':resumeIO?'◉ Audio + I/O':awaitGesture&&!on?'▶ Aktifkan audio':on?'◉ Audio On':'◉ Audio Off';$('power').classList.toggle('on',on);
  if(ctx)$('rate').textContent=ctx.sampleRate/1000+' kHz • '+(fixed?countOut+' OUT'+(quiet?' • MUTED':''):'STEREO');
 }
-async function enable(){init();await ctx.resume();statusUI()}
-let resumeIO=false,restoring=false;
+async function enable(){init();audioPaused=false;await ctx.resume();statusUI();changed()}
+let resumeIO=false,restoring=false,audioPaused=false,awaitGesture=false;
+// A suspended audio context must not block getUserMedia or the rest of the UI.
+function tryResume(){
+ if(!ctx||audioPaused||ctx.state==='running')return;
+ ctx.resume().then(statusUI).catch(()=>statusUI())
+}
+function unlockOnGesture(e){
+ if(!e.isTrusted||!awaitGesture||e.target.closest?.('#power'))return;
+ tryResume()
+}
+for(const event of ['pointerdown','touchend','keydown'])document.addEventListener(event,unlockOnGesture,true);
+function boundedCapture(audio){
+ let late=false,timer;
+ const stream=navigator.mediaDevices.getUserMedia({audio}).then(s=>{
+  if(late){s.getTracks().forEach(t=>t.stop());throw new Error('Expired')}
+  return s
+ });
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{late=true;reject(new DOMException('Input timeout','TimeoutError'))},12000)});
+ return Promise.race([stream,timeout]).finally(()=>clearTimeout(timer))
+}
 async function togglePower(){
  if(restoring)return;
- if(ctx?.state==='running'&&!resumeIO){pauseAll();await ctx.suspend();return}
+ if(ctx?.state==='running'&&!resumeIO){audioPaused=true;awaitGesture=false;changed();saveNow();pauseAll();await ctx.suspend();return}
  if(!resumeIO)return enable();
- init();restoring=true;const prior=quiet,errors=[];
+ return reconnectIO()
+}
+async function reconnectIO(){
+ audioPaused=false;restoring=true;const prior=quiet,errors=[];
+ init();
  document.querySelectorAll('header,nav,main,#side').forEach(el=>el.inert=true);
  $('power').textContent='Menghubungkan…';
  try{
-  silence(true);await enable();
+  silence(true);tryResume();
   if(pendingOutput&&links.out){
    try{
     await ctx.setSinkId(links.out);
@@ -547,13 +570,24 @@ async function togglePower(){
     pendingOutput=false;wire()
    }catch{errors.push('output')}
   }
-  const capture=(id,multi)=>navigator.mediaDevices.getUserMedia({audio:{...rawCapture,...(multi?{channelCount:{ideal:32}}:{}),...(id?{deviceId:{exact:id}}:{})}});
+  const capture=async(id,multi)=>{
+   const audio={...rawCapture,...(id?{deviceId:{exact:id}}:{})};
+   try{return await boundedCapture(multi?{...audio,channelCount:{ideal:32}}:audio)}
+   catch(e){
+    if(multi&&e.name==='OverconstrainedError')return boundedCapture(audio);
+    if(e.name==='NotReadableError'||e.name==='AbortError'){
+     await new Promise(done=>setTimeout(done,300));
+     return boundedCapture(multi?{...audio,channelCount:{ideal:32}}:audio)
+    }
+    throw e
+   }
+  };
   if(!rack&&links.rack!=='display'&&(links.rackActive||links.inputs.some(v=>v?.port&&v.key===links.rack))){
    let stream;
    try{
     stream=await capture(links.rack==='default'?'':links.rack,true);useRack(stream);restorePorts();
     if(links.inputs.some((v,i)=>v?.port&&v.key===links.rack&&!channels[i].port))errors.push('port USB')
-   }catch{if(rack?.stream!==stream)stream?.getTracks().forEach(t=>t.stop());errors.push('input USB')}
+   }catch{if(rack?.stream!==stream)stream?.getTracks().forEach(t=>t.stop());errors.push('input USB');if(['NotAllowedError','TimeoutError'].includes(e.name))throw e}
   }
   let denied=false;
   for(const [i,ref] of links.inputs.entries()){
@@ -565,13 +599,20 @@ async function togglePower(){
     const track=stream.getAudioTracks()[0],node=ctx.createMediaStreamSource(stream);
     node.connect(n.input);Object.assign(n,{node,stream,choiceKey:ref.key,inputName:track.label||ref.label});
     track.onended=()=>{if(n.stream===stream)clearInput(i,true)}
-   }catch(e){stream?.getTracks().forEach(t=>t.stop());errors.push(title(i));denied=e.name==='NotAllowedError'}
+   }catch(e){stream?.getTracks().forEach(t=>t.stop());errors.push(title(i));denied=['NotAllowedError','TimeoutError'].includes(e.name)}
   }
+  tryResume();
+  if(workPromise)await workPromise;
+  if(pendingOutput&&!errors.includes('output'))errors.push('output');
   if(errors.length)warn('Periksa Routing • belum tersambung: '+errors.join(', '));
   else if(!prior)silence(false)
+ }catch(e){
+  warn('Periksa izin audio dan perangkat di Routing.')
  }finally{
   resumeIO=restoring=false;document.querySelectorAll('header,nav,main,#side').forEach(el=>el.inert=false);
-  $('power').title='';statusUI();render();changed()
+  awaitGesture=ctx.state!=='running';
+  $('power').title=awaitGesture?'Klik untuk mengaktifkan audio':'';
+  statusUI();render();changed()
  }
 }
 
@@ -1406,7 +1447,7 @@ function edit(i){
  }
  bindGraph(i,$('large'),refresh);refresh()
 }
-function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, termasuk pemetaan USB. Setelah refresh, hubungkan ulang sumber audio. Slot scene manual hanya menyimpan parameter mixer.</p>');
+function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, termasuk pemetaan USB. Setelah refresh, mixer mencoba memulihkan perangkat audio aktif. Slot scene manual hanya menyimpan parameter mixer.</p>');
  const bar=line($('body'));action(bar,'Export JSON',exportMix);action(bar,'Import JSON',importMix);action(bar,'Undo',()=>undoMix(-1));action(bar,'Redo',()=>undoMix(1));
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
@@ -1423,7 +1464,7 @@ function saveNow(){
  if(!ready||!dirty||restoring)return;
  clearTimeout(saveTimer);
  try{
-  localStorage.setItem(saveKey,JSON.stringify({state,bus,start,chosen,fixed,quiet,countOut,patch,direct,links}));
+  localStorage.setItem(saveKey,JSON.stringify({state,bus,start,chosen,fixed,quiet,countOut,patch,direct,links,audioPaused}));
   dirty=false;savedText('✓ Tersimpan')
  }catch{savedText('Gagal menyimpan • cek penyimpanan browser',true)}
 }
@@ -1456,7 +1497,12 @@ function recover(){
    ||!['rack','out','selectedOut','selectedIn'].every(k=>typeof s.links[k]==='string'))throw Error('settings');
   ({state,bus,start,fixed,quiet,countOut,patch,direct,links}=s);
   chosen.splice(0,32,...s.chosen);
+  audioPaused=s.audioPaused===true;
   pendingOutput=!!links.out;
+  // Older saves recorded the cable's endpoint as key only.
+  for(const ref of links.inputs){
+   if(ref&&!('capture' in ref)&&!ref.port&&ref.key&&!ref.key.startsWith('play:')&&ref.key!=='display'&&/^CABLE(?:-[A-Z])? (?:Output|Out 16ch) .*VB-Audio/i.test(ref.label)&&!ref.draft)ref.capture=ref.key
+  }
   if(!links.picks||typeof links.picks!=='object')links.picks={};
   resumeIO=!!(pendingOutput||links.rackActive||links.inputs.some(v=>v?.port&&v.key!=='display'||typeof v?.capture==='string'));
   if(resumeIO){$('power').textContent='◉ Audio + I/O';$('power').title='Aktifkan audio dan hubungkan kembali perangkat tersimpan termasuk mikrofon'}
@@ -1480,7 +1526,7 @@ document.addEventListener('change',e=>{
  else if(t.id==='inDev')links.selectedIn=t.value;
  else if(t.id==='chDev'&&t.dataset.channel){
   const i=+t.dataset.channel;
-  if(!channels[i]?.node&&!channels[i]?.port)links.inputs[i]={key:t.value,label:t.selectedOptions[0].text,port:0}
+  if(!channels[i]?.node&&!channels[i]?.port)links.inputs[i]={key:t.value,label:t.selectedOptions[0].text,port:0,draft:true}
  }else return;
  changed();saveNow()
 });
@@ -2409,6 +2455,9 @@ function sendUI(){
 
 recover();selected=start;upgrade(state);ready=true;initHistory();
 $('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
+if(resumeIO&&!audioPaused&&performance.getEntriesByType('navigation')[0]?.type==='reload'){
+ reconnectIO().catch(()=>{restoring=false;statusUI();warn('Audio belum tersambung. Periksa Routing.')})
+}
 function moveFader(e){
  const el=e.target;
  if(!el.matches('.fader')||e.type==='pointerdown'&&e.button!==0)return;
