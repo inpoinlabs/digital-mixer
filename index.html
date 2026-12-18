@@ -92,6 +92,16 @@ header button:nth-of-type(5){color:#ffd080}
 #io .map select:nth-child(2){color:#77dcff}
 #io .map select:nth-child(3){color:#d4baff}
 #io select option,#mix option{background:#181f29;color:white}
+#channelPick label{color:var(--ch);font-size:12px;letter-spacing:1.5px}
+#chDev{width:100%;margin:9px 0;background:#141920;color:white;border-color:var(--ch);font-weight:400;padding:11px 7px;text-overflow:ellipsis}
+#chDev option,#chDev optgroup{background:#161921;color:white}
+#channelPick small{display:block;margin:10px 0;line-height:1.5}
+#chHint,#io #inHint{color:#ffd384;line-height:1.5;margin:6px 0}
+#channelPick button{font-size:13px;padding:10px 8px}
+#channelPick .row button{min-width:max-content}
+#applyChannel{background:var(--ch);border-color:var(--ch)}
+#channelPick button:disabled{opacity:.45}
+select[hidden]{display:none!important}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
@@ -203,7 +213,7 @@ function render(){
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
  $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="EQ" onclick="edit(${i})"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
- for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);draw(i,$('eq'+i))}
+ for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
@@ -212,22 +222,113 @@ function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mi
 function clearInput(i){
  let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
- n.node=n.audio=n.stream=null;render()
+ n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;render()
+}
+// Playback IDs are never sent to getUserMedia. Resolve only a unique cable pair.
+const availableInputs=()=>devices.filter(d=>d.kind==='audioinput'&&d.deviceId&&!['communications','default'].includes(d.deviceId));
+function cablePair(label){
+ const key=s=>s.replace(/^(default|communications)\s*[-–]\s*/i,'').trim().toLowerCase();
+ const name=key(label);
+ if(!/^cable(?:-[a-z])? (?:input|in 16ch)\b/.test(name)||!name.includes('vb-audio'))return;
+ const choices=availableInputs().filter(d=>key(d.label)===name.replace(' input ',' output ').replace(' in 16ch ',' out 16ch '));
+ return choices.length===1?choices[0]:null
+}
+function addPlayback(el,prev){
+ const group=document.createElement('optgroup');group.label='Pemutaran PC • kabel virtual atau berbagi audio';
+ for(let d of devices.filter(d=>d.kind==='audiooutput'&&d.deviceId&&d.label)){
+  group.append(new Option(d.label,'play:'+d.deviceId))
+ }
+ group.append(new Option('Audio tab / sistem…','display'));
+ el.append(group);
+ if([...el.options].some(o=>o.value===prev))el.value=prev;
+ el.onchange=()=>{el.title=el.selectedOptions[0]?.text||'';describeSource(el)};
+ el.onchange()
+}
+function choice(el){
+ const key=el.value;
+ if(key==='display')return {share:true};
+ if(!key.startsWith('play:'))return {id:key};
+ const d=devices.find(x=>x.kind==='audiooutput'&&x.deviceId===key.slice(5));
+ if(!d)return {error:'Perangkat sudah dilepas. Pindai ulang.'};
+ const mapped=$(el.id+'Pair');
+ if(mapped?.dataset.key===key&&mapped.value){
+   const rec=availableInputs().find(x=>x.deviceId===mapped.value);
+   if(rec)return {id:rec.deviceId,pair:rec.label}
+ }
+ const pair=cablePair(d.label);
+ if(pair)return {id:pair.deviceId,pair:pair.label};
+ if(pair===null)return {error:'Pasangan rekaman kabel ini belum terdeteksi. Pilih CABLE Output yang sesuai di daftar perangkat rekaman atau gunakan Audio tab / sistem.'};
+ return {share:true}
+}
+function describeSource(el){
+ const per=el.id==='chDev',hint=$(per?'chHint':'inHint'),btn=$(per?'applyChannel':'applyRack');
+ if(!hint||!btn)return;
+ const mapping=$(el.id+'Pair');
+ if(mapping){
+   const prev=mapping.dataset.key===el.value?mapping.value:'';
+   mapping.dataset.key=el.value;
+   mapping.hidden=!el.value.startsWith('play:')||!availableInputs().length;
+   mapping.replaceChildren(new Option('Otomatis • pilih pasangan rekaman…',''));
+   availableInputs().forEach((d,i)=>mapping.add(new Option(d.label||'Input '+(i+1),d.deviceId)));
+   if(availableInputs().some(d=>d.deviceId===prev))mapping.value=prev;
+   mapping.onchange=()=>describeSource(el)
+ }
+ const c=choice(el);
+ hint.textContent=c.error||(c.share?'Pilih tab lain atau layar di dialog browser dan aktifkan berbagi audio. Sumber mengikuti dialog browser, bukan speaker tertentu. Video langsung dihentikan. Hindari memantau kembali ke sumber yang sama.':c.pair?'Sumber rekaman: '+c.pair+'. Arahkan audio aplikasi ke kabel ini dan gunakan output mixer yang berbeda.':'');
+ if(per&&(c.share||c.pair))hint.textContent+=' Channel dimulai dalam posisi MUTE.';
+ btn.textContent=c.share?'Pilih audio tab / sistem':per?(c.id?'Hubungkan input':'Aktifkan mic'):'Hubungkan input';
+ btn.disabled=!!c.error||el.disabled
+}
+async function capturePC(){
+ if(!navigator.mediaDevices?.getDisplayMedia)throw Error('Berbagi audio tidak tersedia di browser ini.');
+ const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true,systemAudio:'include',selfBrowserSurface:'exclude'});
+ s.getVideoTracks().forEach(t=>t.stop());
+ if(!s.getAudioTracks().some(t=>t.readyState==='live')){
+  s.getTracks().forEach(t=>t.stop());throw Error('Tidak ada audio. Pilih tab dengan suara dan centang Bagikan audio.')
+ }
+ return s
+}
+function inputError(e,share){
+ if(!share)return explainDeviceError(e);
+ if(e.name==='NotAllowedError')return 'Berbagi dibatalkan atau tidak diizinkan. Input lama tetap aktif.';
+ return e.message||'Audio tab atau sistem tidak tersedia.'
 }
 function source(i){
- show(title(i)+' • Input',`<button onclick="routing(${i})">USB • Routing</button><p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div>${channels[i]?.port?'<p>USB IN '+channels[i].port+' • Lepas semua perangkat melalui Routing.</p>':''}<p>Gunakan headphone sebelum mengaktifkan mikrofon.</p><div class="row"><button onclick="mic(${i},this)">Aktifkan mic</button><button onclick="clearInput(${i});panel.close()">Lepas input</button></div>`);
+ show(title(i)+' • Input',`<div id="channelPick" style="--ch:${colors[i]}">
+ <label for="chDev">SELECT DEVICE</label>
+ <select id="chDev" aria-label="Perangkat input channel"><option value="">Default sistem</option></select>
+ <select hidden id="chDevPair" aria-label="Pasangan rekaman channel" style="width:100%"></select><div id="chHint"></div><p id="deviceInfo" role="status">Mencari perangkat…</p>
+ <button onclick="unlockDevices()">Izinkan &amp; deteksi</button> <button onclick="scan()">Pindai ulang</button>
+ <small>Deteksi meminta akses mikrofon sebentar. Gunakan headphone untuk menghindari feedback.</small>
+ <div class="row"><button id="applyChannel" class="on" onclick="mic(${i},this)">Aktifkan mic</button><button onclick="clearInput(${i});panel.close()">Lepas input</button></div>
+ <p id="currentInput"></p><button onclick="routing(${i})">USB • Routing multichannel</button>
+ <p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div></div>`);
  let n=channels[i];if(n?.audio){$('fileName').textContent=n.file;$('player').append(n.audio)}
+ $('currentInput').textContent='Aktif · '+(n?.port?'IN '+n.port+' · '+rack.label:n?.inputName||n?.file&&n.audio&&n.file||'Belum ada input');
+ scan({input:n?.choiceKey||''})
+}
+async function mic(i,b){
+ const sel=$('chDev'),key=sel.value,c=choice(sel);
+ if(c.error)return;
+ b.disabled=true;sel.disabled=true;let s;
+ try{
+  init();
+  const request=c.share?capturePC():navigator.mediaDevices.getUserMedia({audio:{...rawCapture,...(c.id?{deviceId:{exact:c.id}}:{})}});
+  s=await request;
+  if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
+  await enable();
+  if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
+  const track=s.getAudioTracks()[0],node=ctx.createMediaStreamSource(s);
+  clearInput(i);let n=channels[i];n.stream=s;n.node=node;n.choiceKey=c.pair?c.id:key;n.inputName=c.share?'Audio PC':track.label||'Mic';
+  if(c.share||c.pair)state.ch[i].mute=true;
+  node.connect(n.input);track.onended=()=>{if(n.stream===s)clearInput(i)};
+  sync();render();$('panel').close()
+ }catch(e){s?.getTracks().forEach(t=>t.stop());if(b.isConnected)deviceInfo(inputError(e,c.share))}
+ finally{b.disabled=false;sel.disabled=false}
 }
 async function loadFile(i,file){
  if(!file)return;await enable();clearInput(i);let n=channels[i];n.audio=new Audio(URL.createObjectURL(file));n.file=file.name;n.audio.controls=true;n.audio.onerror=()=>alert('Format audio tidak didukung.');
  n.node=ctx.createMediaElementSource(n.audio);n.node.connect(n.input);render();$('panel').close()
-}
-async function mic(i,b){
- b.disabled=true;
- try{await enable();let s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
- if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
- clearInput(i);let n=channels[i];n.stream=s;n.node=ctx.createMediaStreamSource(s);n.node.connect(n.input);render();$('panel').close()
- }catch(e){alert('Mikrofon tidak tersedia. Periksa izin audio dan HTTPS.');b.disabled=false}
 }
 async function playAll(){await enable();for(let n of channels)if(n.audio)n.audio.play().catch(()=>alert('File gagal diputar'))}
 function pauseAll(){channels.forEach(n=>n.audio?.pause())}
@@ -315,17 +416,19 @@ function useRack(stream){
 }
 const rawCapture={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
 async function openInput(){
- let id=$('inDev').value,s;
+ let c=choice($('inDev')),id=c.id,s;if(c.error)return;
  try{
+  if(c.share){s=await capturePC();await enable()}else{
   await enable();
   let audio={...rawCapture,channelCount:{ideal:32}};
   if(id)audio.deviceId={exact:id};
   try{s=await navigator.mediaDevices.getUserMedia({audio})}
   catch(e){if(!['OverconstrainedError','NotReadableError'].includes(e.name))throw e;delete audio.channelCount;s=await navigator.mediaDevices.getUserMedia({audio})}
+  }
   if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   silence(true);useRack(s);s=null;
   await scan({input:rack.id});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
- }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(explainDeviceError(e));messageIO('Input belum terhubung.')}
+ }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(inputError(e,c.share));messageIO('Input belum terhubung.')}
 }
 async function openOutput(){
  let id=$('outDev').value;silence(true);
@@ -376,9 +479,15 @@ async function scan(preferred={}){
  let result;
  try{result=await md.enumerateDevices()}
  catch(e){deviceInfo(explainDeviceError(e));return false}
- if(version!==scanVersion||!$('io'))return false;
+ if(version!==scanVersion||!($('io')||$('chDev')))return false;
  devices=result;
- deviceList($('inDev'),'audioinput',preferred.input);
+ const el=$('chDev')||$('inDev'),prev=preferred.input??el.value;
+ deviceList(el,'audioinput',prev);
+ addPlayback(el,prev);
+ if($('chDev')){
+  deviceInfo(devices.some(d=>d.label&&d.kind.startsWith('audio'))?'Pilih perangkat rekaman atau gulir ke grup Pemutaran PC.':'Klik Izinkan & deteksi untuk menampilkan nama perangkat.');
+  return true
+ }
  deviceList($('outDev'),'audiooutput',preferred.output);
  $('outDev').disabled=!ctx.setSinkId;
  const count=kind=>devices.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').length;
@@ -395,7 +504,7 @@ async function unlockDevices(){
  deviceInfo('Menunggu izin mikrofon dari browser…');
  let probe;
  try{
-   if(!rack&&!channels.some(n=>n.stream?.active))probe=await md.getUserMedia({audio:true,video:false});
+   if(!rack&&!channels.some(n=>n.stream?.active&&n.choiceKey!=='display'&&!n.choiceKey?.startsWith('play:')))probe=await md.getUserMedia({audio:true,video:false});
    await scan()
  }catch(e){await scan();deviceInfo(explainDeviceError(e))}
  finally{probe?.getTracks().forEach(t=>t.stop())}
@@ -413,8 +522,8 @@ async function chooseOutput(){
 }
 function queueScan(){
  clearTimeout(refreshTimer);
- if(!$('io')||!$('panel').open)return;
- refreshTimer=setTimeout(()=>{if(!busy&&$('io')&&$('panel').open)scan();else if(busy)queueScan()},300)
+ if(!($('io')||$('chDev'))||!$('panel').open)return;
+ refreshTimer=setTimeout(()=>{if(!busy&&($('io')||$('chDev'))&&$('panel').open)scan();else if(busy)queueScan()},300)
 }
 function pick(label,options,val,handler){
  let el=document.createElement('select');el.setAttribute('aria-label',label);
@@ -427,7 +536,7 @@ function updateOutputLabel(){
 }
 function refreshIO(){
  if(!$('io'))return;
- indicate();$('outDev').disabled=!ctx.setSinkId;
+ indicate();describeSource($('inDev'));$('outDev').disabled=!ctx.setSinkId;
  $('inStatus').textContent=rack?rack.label+' • '+rack.size+' IN':'Belum terhubung';
  $('detach').disabled=$('matchIn').disabled=!rack;
  updateOutputLabel();
@@ -442,7 +551,7 @@ function refreshIO(){
   let row=document.createElement('div');row.className='map';row.id='map'+i;row.style.setProperty('--ch',colors[i]);
   let b=document.createElement('b');b.textContent=nameOf(i);b.title=title(i);row.append(b);
   let opts=[['0','Off'],...list(rack?.size||0,k=>[String(k+1),'IN '+(k+1)])];
-  if(n.stream||n.audio)opts.unshift(['local',n.audio?'File':'Mic']);
+  if(n.stream||n.audio)opts.unshift(['local',n.audio?'File':n.inputName||'Mic']);
   opts.push(['more','File / Mic…']);
   row.append(pick(title(i)+' input',opts,n.port?String(n.port):n.stream||n.audio?'local':'0',v=>{
     if(v==='more'){source(i);return}
@@ -473,7 +582,7 @@ function routing(i){
  <small>Deteksi membuka mikrofon sebentar untuk membaca nama perangkat. Audio deteksi tidak diputar atau disimpan.</small>
  <p id="deviceInfo" role="status">Mencari perangkat audio…</p></div>
  <div class="rack"><div class="box"><label for="inDev"><em>01　INPUT</em>　Pilih perangkat</label><select aria-label="Perangkat input" id="inDev"></select>
- <button onclick="lockIO(openInput)">Hubungkan input</button> <button id="detach" onclick="silence(true);releaseRack();refreshIO()">Lepas</button><small id="inStatus"></small></div>
+ <select hidden id="inDevPair" aria-label="Pasangan rekaman USB"></select><small id="inHint"></small><button id="applyRack" onclick="lockIO(openInput)">Hubungkan input</button> <button id="detach" onclick="silence(true);releaseRack();refreshIO()">Lepas</button><small id="inStatus"></small></div>
  <div class="box"><label for="outDev"><em>02　OUTPUT</em>　Pilih perangkat</label><select aria-label="Perangkat output" id="outDev"></select><button hidden id="chooseOutput" onclick="lockIO(chooseOutput)">Pilih via browser</button> <button onclick="lockIO(openOutput)">Terapkan & reset port OUT</button><small id="outStatus"></small></div></div>
  <h3>03　Bus → Output</h3><div class="pairs" id="busPatch"></div>
  <h3>04　Channel → Port</h3><p>Di mode USB I/O, memilih OUT menggantikan MAIN LR untuk channel itu. Direct Out mengikuti fader CH pada MAIN, tanpa master atau echo. AUX tetap independen. Port yang sama akan menjumlahkan sinyal.</p>
@@ -496,7 +605,7 @@ function edit(i){
  slider('Echo %',0,100,c.send,v=>c.send=v);
  c.eq.forEach((band,k)=>{let t=document.createElement('em');t.textContent='PEQ '+(k+1);$('body').append(t);
  ['Hz','dB','Q'].forEach((l,j)=>slider(l,[20,-15,.2][j],[20000,15,12][j],band[j],v=>band[j]=v,[1,.5,.1][j]))});
- function refresh(){if(!$('large')||!$('panel').open)return;draw(i,$('large'));if($('eq'+i))draw(i,$('eq'+i));frame=requestAnimationFrame(refresh)}refresh()
+ function refresh(){if(!$('large')||!$('panel').open)return;draw(i,$('large'));if($('eq'+i))if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}draw(i,$('eq'+i));frame=requestAnimationFrame(refresh)}refresh()
 }
 function fx(){show('FX • Stereo echo','<p>Atur Echo % di tiap channel untuk mengirim sinyal MAIN LR.</p>');slider('Time ms',40,1200,state.time,v=>state.time=v);slider('Feedback %',0,80,state.repeat,v=>state.repeat=v);slider('Return %',0,100,state.ret,v=>state.ret=v)}
 function spectrum(){init();show('Analyzer • '+labels[bus],'<canvas id="fft"></canvas><div class="row">20 Hz<span></span>200 Hz<span></span>2 kHz<span></span>20 kHz</div><p>Output stereo setelah fader master · −90 hingga 0 dBFS</p>');
