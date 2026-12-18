@@ -129,6 +129,16 @@ dialog:has(#peq){width:min(840px,96vw);max-height:96dvh;padding:16px}
 .dial:before{content:"";position:absolute;inset:8%;border-radius:50%;background:radial-gradient(ellipse at 50% 20%,#414e61 0%,#212b38 60%,#10161c);box-shadow:inset 0 1px 2px #8996a6,0 4px 9px #000}
 .dial:after{content:"";position:absolute;inset:10% 47%;border-radius:3px;background:linear-gradient(var(--k) 0 30%,transparent 30%);transform:rotate(var(--angle))}
 @media(max-width:540px){#knobs{grid-template-columns:1fr 1fr;gap:6px}.knobCard{grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto;gap:3px;padding:9px 3px}.dial{grid-area:1/1/4/2;width:min(16vw,68px)}.knobCard output{font-size:11px;padding:4px 2px}.knobCard strong{font-size:11px}.knobCard span{font-size:10px}#peq.rotary #large{min-height:140px}}
+.pan{touch-action:manipulation;user-select:none}
+.pan input{
+ appearance:none;-webkit-appearance:none;cursor:ew-resize;height:18px;touch-action:none;
+ background:linear-gradient(90deg,#8b99ab 0 100%) center/2px 12px no-repeat,
+ linear-gradient(90deg,#414b59 0 var(--from),var(--ch) var(--from) var(--to),#414b59 var(--to) 100%) center/calc(100% - 14px) 6px no-repeat
+}
+.pan input::-webkit-slider-runnable-track{background:transparent;height:14px}
+.pan input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;background:var(--ch);border:1px solid #0c141c;border-radius:50%;box-shadow:0 1px 4px #0009}
+.pan input::-moz-range-track,.pan input::-moz-range-progress{background:transparent;border:0}
+.pan input::-moz-range-thumb{box-sizing:border-box;width:14px;height:14px;background:var(--ch);border:1px solid #0c141c;border-radius:50%}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
@@ -166,7 +176,7 @@ function init(){
    (k?pan:gain).connect(f).connect(sum);return f
  });
  feeds[0].connect(send).connect(delay);
- return {input,eq,comp,pan,a,gain,send,feeds};
+ return {input,eq,comp,pan,a,gain,send,feeds,rta:spectrumTap(last)};
  });
  let masterGain=ctx.createGain();masterGain.gain.value=0;outs=masterGain;
  an=ctx.createAnalyser();an.fftSize=4096;
@@ -215,7 +225,89 @@ function led(a,id){
  let v=Math.min(100,Math.max(0,100+20*Math.log10(p)/.6));a.level=Math.max(v,(a.level||0)-4);
  el.style.clipPath='inset('+(100-a.level)+'% 0 0)';
 }
-function tick(){for(let i=start;i<start+8;i++)led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i));setTimeout(tick,40)}
+// Meter both sides after EQ. PAN, dynamics and faders do not change this trace.
+function spectrumTap(last){
+ const split=ctx.createChannelSplitter(2);
+ last.connect(split);
+ return list(2,k=>{
+  const a=ctx.createAnalyser();a.fftSize=4096;a.smoothingTimeConstant=.55;
+  split.connect(a,k);return {node:a,bins:new Float32Array(a.frequencyBinCount)}
+ })
+}
+function paintSpectrum(canvas,i,live){
+ const view=canvas?.view;
+ if(!view)return;
+ const {base,x,y,width,height,big,ratio,levels,edges}=view;
+ const g=canvas.getContext('2d');
+ g.clearRect(0,0,canvas.width,canvas.height);
+ if(live){
+  const [left,right]=channels[i].rta;
+  const step=ctx.sampleRate/left.node.fftSize;
+  if(view.binHz!==step){
+   view.binHz=step;
+   for(let j=0;j<edges.length;j++)edges[j]=Math.min(left.bins.length-1,Math.max(1,Math.round(20*1000**(j/levels.length)/step)))
+  }
+  const n=levels.length,dx=width/n;
+  g.save();g.scale(ratio,ratio);
+  g.beginPath();let visible=false;
+  for(let j=0;j<n;j++){
+   let peak=-90;
+   for(let k=edges[j];k<Math.max(edges[j]+1,edges[j+1]);k++)peak=Math.max(peak,left.bins[k],right.bins[k]);
+   const target=limit((peak+90)/90,0,1);
+   levels[j]=Math.max(target,levels[j]-.054);
+   if(levels[j]>0)visible=true;
+   g.lineTo(x+(j+.5)*dx,y+height*(1-levels[j]))
+  }
+  if(visible){
+   g.strokeStyle=colors[i]+'b0';g.lineWidth=big?1.5:1;g.stroke();
+   g.lineTo(x+width,y+height);g.lineTo(x,y+height);g.closePath();
+   g.fillStyle=view.fill;g.fill()
+  }
+  g.restore()
+ }else levels.fill(0);
+ g.drawImage(base,0,0);view.live=live
+}
+function refreshSpectra(){
+ if(document.hidden)return;
+ const detail=$('panel').open&&$('large');
+ for(let i=start;i<start+8;i++){
+  const c=channels[i],mini=$('eq'+i),large=detail&&+detail.dataset.channel===i?detail:null;
+  const active=ctx.state==='running'&&(c.port||c.stream?.active||c.audio&&!c.audio.paused);
+  if(active)for(const side of c.rta)side.node.getFloatFrequencyData(side.bins);
+  if(active||mini?.view?.live)paintSpectrum(mini,i,!!active);
+  if(active||large?.view?.live)paintSpectrum(large,i,!!active)
+ }
+}
+function setupPan(i){
+ const input=$('pan'+i),label=input.closest('.pan');
+ const set=value=>{
+  input.value=value;
+  state.ch[i].pan=value;
+  const text=panText(value);$('p'+i).textContent=text;input.setAttribute('aria-valuetext',text);
+  input.style.setProperty('--from',50+Math.min(value,0)/2+'%');
+  input.style.setProperty('--to',50+Math.max(value,0)/2+'%')
+ };
+ const reset=()=>{set(0);sync()};
+ set(state.ch[i].pan);
+ input.oninput=()=>{set(+input.value);sync()};
+ label.ondblclick=e=>{e.preventDefault();reset()};
+ input.onkeydown=e=>{if(e.key==='0'){e.preventDefault();reset()}};
+ let touch,last;
+ label.addEventListener('pointerdown',e=>{
+  if(e.pointerType!=='mouse')touch={x:e.clientX,y:e.clientY,id:e.pointerId}
+ });
+ label.addEventListener('pointercancel',()=>{touch=last=null});
+ label.addEventListener('pointerup',e=>{
+  if(!touch||touch.id!==e.pointerId)return;
+  if(Math.hypot(touch.x-e.clientX,touch.y-e.clientY)>7){touch=last=null;return}
+  if(last&&e.timeStamp-last.time<360&&Math.hypot(last.x-e.clientX,last.y-e.clientY)<24){
+   last=null;reset()
+  }else last={x:e.clientX,y:e.clientY,time:e.timeStamp};
+  touch=null
+ })
+}
+
+function tick(){refreshSpectra();for(let i=start;i<start+8;i++)led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i));setTimeout(tick,40)}
 const lamp=id=>'<div class="led"><i id="'+id+'"></i></div>';
 function rail(i,v){
  return '<div class="rail"><div class="scale">'+[6,0,-6,-12,-18,-24,-36,-48,-60].map(x=>'<span class="'+(x?'':'zero')+'" style="bottom:'+((x+61)/67*100)+'%">'+x+'</span>').join('')+'</div><input aria-label="'+(i<0?'Master':title(i))+' volume" class="fader" type="range" min="-61" max="6" step=".1" value="'+v+'" oninput="level('+i+',+this.value)">'+(i<0?lamp('m0')+lamp('m1'):lamp('l'+i))+'</div><output id="v'+i+'">'+fmt(v)+'</output>'
@@ -240,8 +332,16 @@ function draw(i,canvas){
  if(!canvas||!canvas.isConnected)return;
  const {big,w,h,x,y,width,height,X,Y}=geometry(canvas);
  if(width<1||height<1)return;
- const ratio=Math.min(devicePixelRatio||1,3),g=canvas.getContext('2d');
- canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);g.scale(ratio,ratio);
+ const ratio=Math.min(devicePixelRatio||1,3),base=canvas.view?.base||document.createElement('canvas'),g=base.getContext('2d');
+ const bw=Math.round(w*ratio),bh=Math.round(h*ratio);
+ if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
+ if(base.width!==bw||base.height!==bh){base.width=bw;base.height=bh}
+ g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
+ const count=Math.max(1,Math.floor(width/(big?2:1.5)));
+ const prev=canvas.view,fill=canvas.getContext('2d').createLinearGradient(0,y,0,y+height);
+ fill.addColorStop(0,colors[i]+'aa');fill.addColorStop(1,colors[i]+'25');
+ canvas.view={base,x,y,width,height,big,ratio,fill,edges:new Uint16Array(count+1),
+ levels:prev?.levels.length===count?prev.levels:new Float32Array(count)};
  const rotary=state.ch[i].mode==='knob',eq=filterSettings(state.ch[i]),active=chosen[i],ink=rotary?colors[i]:bandInk[active];
  const segment=(a,b,c,d,color)=>{g.strokeStyle=color;g.lineWidth=1;g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
  if(big){
@@ -276,13 +376,13 @@ function draw(i,canvas){
  dbs.forEach((v,j)=>g.lineTo(x+j*width/(N-1),Y(v)));
  g.strokeStyle=color;g.lineWidth=big?2.3:1.6;g.stroke();
  g.lineTo(x+width,Y(0));g.lineTo(x,Y(0));g.closePath();g.fillStyle=(big?ink:color)+'30';g.fill();g.restore();
- if(rotary)return;
- for(const k of [0,1,2,3].filter(k=>k!==active).concat(active)){
+ if(!rotary)for(const k of [0,1,2,3].filter(k=>k!==active).concat(active)){
   const cx=X(eq[k][0]),cy=Y(eq[k][1]),r=big?11:3.5,tone=big?bandInk[k]:color;
   if(big&&k===active){g.beginPath();g.arc(cx,cy,15,0,2*Math.PI);g.strokeStyle=tone;g.lineWidth=1.5;g.stroke()}
   g.beginPath();g.arc(cx,cy,r,0,2*Math.PI);g.fillStyle=tone;g.fill();g.lineWidth=1;g.strokeStyle='#08121a';g.stroke();
   if(big){g.fillStyle='#08111b';g.font='bold 12px system-ui';g.fillText(k+1,cx,cy)}
  }
+ paintSpectrum(canvas,i,!!prev?.live)
 }
 function updateBand(i,k){
  changed();
@@ -350,11 +450,11 @@ function render(){
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
- $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
+ $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Spektrum setelah EQ • Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan" title="Klik atau ketuk dua kali untuk kembali ke tengah">PAN · <b id="p${i}">${panText(c.pan)}</b><input id="pan${i}" aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
  for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(links.inputs[i]&&!channels[i]?.node&&!channels[i]?.port){
    const ref=links.inputs[i],btn=$('n'+i).nextElementSibling;btn.textContent=ref.port?'↻ IN '+ref.port:'↻ Input';btn.title=ref.label+' • Hubungkan ulang'
   }
-  if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
+  if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}setupPan(i);bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
@@ -835,7 +935,7 @@ function edit(i){
  <div id="eqmode"><button aria-pressed="${!rotary}" onclick="modeFor(${i},'peq')">Parametric</button><button aria-pressed="${rotary}" onclick="modeFor(${i},'knob')">Tone Control</button></div>
  <div id="peq">
  <canvas id="large" data-channel="${i}" aria-label="Grafik PEQ, 20 Hz hingga 20 kHz, skala vertikal dB"></canvas>
- <small>Seret titik untuk mengubah frekuensi dan gain. Gunakan slider Q untuk lebar filter.</small>
+ <small>Spektrum setelah EQ · −90 hingga 0 dBFS. Seret titik untuk mengubah frekuensi dan gain. Slider Q mengatur lebar filter.</small>
  <div class="bands">${bandInk.map((col,k)=>`<button style="--ink:${col}" data-band="${k}">Band ${k+1}</button>`).join('')}</div>
  <div id="tuning"></div>
  </div><div id="processing"></div>`);
