@@ -134,7 +134,7 @@ dialog:has(#peq){width:min(840px,96vw);max-height:96dvh;padding:16px}
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
 <nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button onclick="playAll()">▶︎ Play</button><button onclick="pauseAll()">II Pause</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
 <main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
-<footer><em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
+<footer><span id="saveState" role="status">Simpan otomatis</span> · <em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
 <dialog id="panel"><button style="float:right" onclick="panel.close()">✕</button><section id="body"></section></dialog>
 <script>
 'use strict';
@@ -194,6 +194,7 @@ async function enable(){init();await ctx.resume();statusUI()}
 async function togglePower(){if(ctx?.state==='running'){pauseAll();await ctx.suspend()}else await enable()}
 function param(p,v){p.setTargetAtTime(v,ctx.currentTime,.009)}
 function sync(){
+ changed();
  if(!ctx)return;
  let solo=state.ch.some(c=>c.solo);
  channels.forEach((n,i)=>{
@@ -259,9 +260,9 @@ function draw(i,canvas){
  }
  const N=Math.ceil(width)+1,dbs=new Float32Array(N);
  // A detached filter shows the requested curve even while audio is paused.
- if(ctx){
-  if(!previewFilter){previewFilter=ctx.createBiquadFilter();previewFilter.type='peaking'}
-  const f=Float32Array.from({length:N},(_,j)=>Math.min(ctx.sampleRate/2,20*1000**(j/(N-1))));
+ if(ctx||eq.some(b=>b[1]!==0)){
+  if(!previewFilter||(ctx&&previewFilter.context!==ctx)){previewFilter=(ctx||new OfflineAudioContext(1,1,48000)).createBiquadFilter();previewFilter.type='peaking'}
+  const f=Float32Array.from({length:N},(_,j)=>Math.min(previewFilter.context.sampleRate/2,20*1000**(j/(N-1))));
   const mag=new Float32Array(N),phase=new Float32Array(N);
   for(const [freq,gain,q,type='peaking'] of eq){
    if(gain===0)continue;
@@ -284,6 +285,7 @@ function draw(i,canvas){
  }
 }
 function updateBand(i,k){
+ changed();
  const b=state.ch[i].eq[k],e=channels[i].eq[k];
  [e.frequency,e.gain,e.Q].forEach((p,j)=>param(p,b[j]));
  draw(i,$('eq'+i))
@@ -307,7 +309,7 @@ function bindGraph(i,canvas,refresh){
   const {best,distance}=nearest(e);
   if(big&&distance>28)return;
   if(!ctx)init();
-  chosen[i]=best;
+  chosen[i]=best;changed();
   const [f,g]=state.ch[i].eq[best];
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,f,g,k:best,moved:false};
   canvas.setPointerCapture(e.pointerId);canvas.style.cursor='grabbing';repaint()
@@ -340,22 +342,26 @@ window.addEventListener('resize',()=>{
  for(let i=start;i<start+8;i++)draw(i,$('eq'+i));
  if($('large')&&$('panel').open)draw(+$('large').dataset.channel,$('large'))
 });
-function page(n){start=n;$('bank').scrollLeft=0;render()}
+function page(n){start=n;changed();$('bank').scrollLeft=0;render()}
 function setBus(n){bus=n;if(ctx)monitor();sync();render()}
 function render(){
  for(let id of ['master','mix','mode'])$(id).style.setProperty('--ch',busColors[bus]);
- $('muted').hidden=!quiet;
+ $('muted').hidden=!(quiet||pendingOutput);
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  $('first').className=start?'':'on';$('second').className=start?'on':'';
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
  $('bank').innerHTML=list(8,k=>{let i=start+k,c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan">PAN · <b id="p${i}">${panText(c.pan)}</b><input aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}" oninput="state.ch[${i}].pan=+this.value;$('p${i}').textContent=panText(+this.value);sync()"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
- for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
+ for(let i=start;i<start+8;i++){$('n'+i).textContent=nameOf(i);if(links.inputs[i]&&!channels[i]?.node&&!channels[i]?.port){
+   const ref=links.inputs[i],btn=$('n'+i).nextElementSibling;btn.textContent=ref.port?'↻ IN '+ref.port:'↻ Input';btn.title=ref.label+' • Hubungkan ulang'
+  }
+  if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  let m=state.main[bus];$('master').innerHTML='<h3>MASTER</h3><em>'+labels[bus]+'</em><small>L　 R</small>'+rail(-1,m.vol)+button(-1,'mute',m.mute)
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
 function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
-function clearInput(i){
+function clearInput(i,retain=false){
+ if(!retain){links.inputs[i]=null;changed()}
  let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
  if(n.audio){n.audio.pause();URL.revokeObjectURL(n.audio.src)}
  n.inputName=n.choiceKey=null;n.node=n.audio=n.stream=null;render()
@@ -432,7 +438,7 @@ function inputError(e,share){
 function source(i){
  show(title(i)+' • Input',`<div id="channelPick" style="--ch:${colors[i]}">
  <label for="chDev">SELECT DEVICE</label>
- <select id="chDev" aria-label="Perangkat input channel"><option value="">Default sistem</option></select>
+ <select data-channel="${i}" id="chDev" aria-label="Perangkat input channel"><option value="">Default sistem</option></select>
  <select hidden id="chDevPair" aria-label="Pasangan rekaman channel" style="width:100%"></select><div id="chHint"></div><p id="deviceInfo" role="status">Mencari perangkat…</p>
  <button onclick="unlockDevices()">Izinkan &amp; deteksi</button> <button onclick="scan()">Pindai ulang</button>
  <small>Deteksi meminta akses mikrofon sebentar. Gunakan headphone untuk menghindari feedback.</small>
@@ -441,11 +447,14 @@ function source(i){
  <p>File lokal</p><input style="max-width:100%" type="file" accept="audio/*" onchange="loadFile(${i},this.files[0])"><p id="fileName"></p><div id="player"></div></div>`);
  let n=channels[i];if(n?.audio){$('fileName').textContent=n.file;$('player').append(n.audio)}
  $('currentInput').textContent='Aktif · '+(n?.port?'IN '+n.port+' · '+rack.label:n?.inputName||n?.file&&n.audio&&n.file||'Belum ada input');
- scan({input:n?.choiceKey||''})
+ const ref=links.inputs[i];
+ if(ref&&!n?.node&&!n?.port)$('currentInput').textContent='Terakhir · '+ref.label+(ref.port?' • Hubungkan kembali lewat Routing.':' • Hubungkan atau pilih ulang sumber.');
+ scan({input:n?.choiceKey??(ref?.port?'':ref?.key||'')})
 }
 async function mic(i,b){
  const sel=$('chDev'),key=sel.value,c=choice(sel);
  if(c.error)return;
+ if(sel.selectedOptions[0]?.disabled){deviceInfo('Perangkat belum terdeteksi. Izinkan akses atau pilih perangkat lain.');return}
  b.disabled=true;sel.disabled=true;let s;
  try{
   init();
@@ -456,14 +465,15 @@ async function mic(i,b){
   if(!b.isConnected||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   const track=s.getAudioTracks()[0],node=ctx.createMediaStreamSource(s);
   clearInput(i);let n=channels[i];n.stream=s;n.node=node;n.choiceKey=c.pair?c.id:key;n.inputName=c.share?'Audio PC':track.label||'Mic';
+  links.inputs[i]={key:n.choiceKey,label:n.inputName,port:0};changed();
   if(c.share||c.pair)state.ch[i].mute=true;
-  node.connect(n.input);track.onended=()=>{if(n.stream===s)clearInput(i)};
+  node.connect(n.input);track.onended=()=>{if(n.stream===s)clearInput(i,true)};
   sync();render();$('panel').close()
  }catch(e){s?.getTracks().forEach(t=>t.stop());if(b.isConnected)deviceInfo(inputError(e,c.share))}
  finally{b.disabled=false;sel.disabled=false}
 }
 async function loadFile(i,file){
- if(!file)return;await enable();clearInput(i);let n=channels[i];n.audio=new Audio(URL.createObjectURL(file));n.file=file.name;n.audio.controls=true;n.audio.onerror=()=>alert('Format audio tidak didukung.');
+ if(!file)return;await enable();clearInput(i);let n=channels[i];n.audio=new Audio(URL.createObjectURL(file));n.file=file.name;links.inputs[i]={key:'',label:'File · '+file.name,port:0};changed();n.audio.controls=true;n.audio.onerror=()=>alert('Format audio tidak didukung.');
  n.node=ctx.createMediaElementSource(n.audio);n.node.connect(n.input);render();$('panel').close()
 }
 async function playAll(){await enable();for(let n of channels)if(n.audio)n.audio.play().catch(()=>alert('File gagal diputar'))}
@@ -495,7 +505,8 @@ function disconnectRouter(){
 }
 function wire(redraw=true){
  disconnectRouter();monitor();
- let d=ctx.destination,N=fixed?countOut:Math.min(2,capacity());
+ if(fixed&&capacity()!==countOut)pendingOutput=true;
+ let d=ctx.destination,N=fixed&&!pendingOutput?countOut:Math.min(2,capacity());
  try{d.channelCount=N;d.channelInterpretation='discrete'}
  catch(e){if(fixed){fixed=false;wire();throw e}}
  let merger=ctx.createChannelMerger(N),gate=ctx.createGain();
@@ -506,14 +517,16 @@ function wire(redraw=true){
    channels.forEach((c,i)=>routeNode(c.gain,direct[i],merger))
  }else routeNode(outs,N===1?'1':'1+2',merger);
  merger.connect(gate).connect(d);
- param(gate.gain,quiet?0:1);sync();statusUI();if(redraw)render()
+ param(gate.gain,quiet||pendingOutput?0:1);sync();statusUI();if(redraw)render()
 }
 function silence(v){
- if(!v&&fixed&&capacity()!==countOut){messageIO('Jumlah port berubah. Klik Terapkan & reset port OUT.');return}
- quiet=v;param(router.gate.gain,v?0:1);statusUI();render();indicate()
+ if(!v&&pendingOutput){messageIO('Terapkan perangkat output terlebih dahulu.');return}
+ if(!v&&fixed&&capacity()!==countOut){messageIO('Jumlah port berubah. Klik Terapkan output.');return}
+ quiet=v;changed();param(router.gate.gain,v?0:1);statusUI();render();indicate()
 }
 function indicate(){
  if(!$('io'))return;
+ if(pendingOutput)messageIO('Output tersimpan belum aktif. Pilih perangkat lalu klik Terapkan output.');
  $('monitorMode').className=fixed?'':'on';$('portMode').className=fixed?'on':'';
  $('stopOut').className=quiet?'mute on':'mute';$('stopOut').textContent=quiet?'Buka output':'Mute semua';
  $('outState').textContent=(fixed?'USB • '+countOut+' OUT':'Stereo • Monitor '+labels[bus])+(quiet?' • Semua output di-mute':'');
@@ -527,32 +540,35 @@ function changeMode(v){
  indicate()
 }
 function repatch(){
+ changed();
  if(!fixed)return;
  quiet=true;wire();indicate();messageIO('Pemetaan berubah. Periksa level sebelum membuka output.')
 }
-function releaseRack(){
+function releaseRack(retain=false){
+ if(!retain){links.rack=links.selectedIn='';links.inputs=links.inputs.map(v=>v?.port?null:v);changed()}
  if(!rack)return;
- channels.forEach((n,i)=>{if(n.port)clearInput(i)});
+ channels.forEach((n,i)=>{if(n.port)clearInput(i,retain)});
  rack.split.disconnect();rack.src.disconnect();rack.stream.getTracks().forEach(t=>t.stop());rack=null
 }
 function assign(i,p){
  if(p&&(!rack||p>rack.size))return;
  clearInput(i);
- if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].input,p-1,0);channels[i].port=p}
+ if(p){channels[i].pan.channelCount=1;channels[i].pan.channelCountMode='explicit';rack.split.connect(channels[i].input,p-1,0);channels[i].port=p;links.inputs[i]={key:links.rack,label:'IN '+p+' · '+(rack.label||'USB'),port:p};changed()}
  render()
 }
 function useRack(stream){
  let track=stream.getAudioTracks()[0],size=Math.min(32,track.getSettings().channelCount||1);
  let src=ctx.createMediaStreamSource(stream),split=ctx.createChannelSplitter(size);
- src.connect(split);releaseRack();rack={stream,src,split,size,label:track.label,id:track.getSettings().deviceId};
+ src.connect(split);releaseRack(true);rack={stream,src,split,size,label:track.label,id:track.getSettings().deviceId};
  track.onended=()=>{
   if(rack?.stream!==stream)return;
-  silence(true);releaseRack();refreshIO();messageIO('Input terputus. Hubungkan ulang perangkat.')
+  silence(true);releaseRack(true);refreshIO();messageIO('Input terputus. Hubungkan ulang perangkat.')
  }
 }
 const rawCapture={echoCancellation:false,noiseSuppression:false,autoGainControl:false};
 async function openInput(){
  let c=choice($('inDev')),id=c.id,s;if(c.error)return;
+ if($('inDev').selectedOptions[0]?.disabled){deviceInfo('Perangkat belum terdeteksi. Izinkan akses atau pilih perangkat lain.');return}
  try{
   if(c.share){s=await capturePC();await enable()}else{
   await enable();
@@ -563,17 +579,26 @@ async function openInput(){
   }
   if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   silence(true);useRack(s);s=null;
-  await scan({input:rack.id});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
+  links.rack=links.selectedIn=c.share?'display':rack.id||id||'';
+  restorePorts();changed();
+  await scan({input:links.rack});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
  }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(inputError(e,c.share));messageIO('Input belum terhubung.')}
 }
 async function openOutput(){
  let id=$('outDev').value;silence(true);
+ if($('outDev').selectedOptions[0]?.disabled){messageIO('Perangkat belum terdeteksi. Izinkan akses atau pilih output lain.');return}
+ if(id&&!ctx.setSinkId){messageIO('Output ini tidak tersedia. Pilih Default sistem.');return}
  try{
   if(ctx.setSinkId)await ctx.setSinkId(id);
-  countOut=capacity();patch=defaults(countOut);direct.fill('main');fixed=true;
+  const oldCount=countOut;countOut=capacity();
+  if(countOut!==oldCount){
+   const fits=v=>v==='main'||v==='off'||v.split('+').every(p=>Number(p)<=countOut);
+   patch=patch.map(v=>fits(v)?v:'off');direct=direct.map(v=>fits(v)?v:'off')
+  }
+  pendingOutput=false;links.out=links.selectedOut=id;fixed=true;changed();
   wire();messageIO('Output siap. Periksa pemetaan sebelum klik Buka output.')
  }catch(e){
-  fixed=false;countOut=capacity();patch=defaults(countOut);direct.fill('main');wire();messageIO('Output ditolak ('+e.name+'). Pilih output sistem dan coba lagi.')
+  pendingOutput=true;wire();messageIO('Output ditolak ('+e.name+'). Pilih output sistem dan coba lagi.')
  }
  refreshIO()
 }
@@ -619,12 +644,12 @@ async function scan(preferred={}){
  devices=result;
  const el=$('chDev')||$('inDev'),prev=preferred.input??el.value;
  deviceList(el,'audioinput',prev);
- addPlayback(el,prev);
+ addPlayback(el,prev);restoreChoice(el,prev);describeSource(el);
  if($('chDev')){
   deviceInfo(devices.some(d=>d.label&&d.kind.startsWith('audio'))?'Pilih perangkat rekaman atau gulir ke grup Pemutaran PC.':'Klik Izinkan & deteksi untuk menampilkan nama perangkat.');
   return true
  }
- deviceList($('outDev'),'audiooutput',preferred.output);
+ const outKey=preferred.output??$('outDev').value;deviceList($('outDev'),'audiooutput',outKey);restoreChoice($('outDev'),outKey);
  $('outDev').disabled=!ctx.setSinkId;
  const count=kind=>devices.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').length;
  let nin=count('audioinput'),nout=count('audiooutput');
@@ -653,7 +678,7 @@ async function chooseOutput(){
    if(el.value!==d.deviceId&&d.deviceId!=='default'){
      el.add(new Option(d.label||'Output pilihan',d.deviceId));el.value=d.deviceId;el.onchange()
    }
-   deviceInfo('Output dipilih. Klik Terapkan & reset port OUT untuk menggunakannya.')
+   deviceInfo('Output dipilih. Klik Terapkan output untuk menggunakannya.')
  }catch(e){deviceInfo('Pemilihan output dibatalkan atau diblokir. Coba Izinkan & deteksi.')}
 }
 function queueScan(){
@@ -687,11 +712,13 @@ function refreshIO(){
   let row=document.createElement('div');row.className='map';row.id='map'+i;row.style.setProperty('--ch',colors[i]);
   let b=document.createElement('b');b.textContent=nameOf(i);b.title=title(i);row.append(b);
   let opts=[['0','Off'],...list(rack?.size||0,k=>[String(k+1),'IN '+(k+1)])];
+  const saved=links.inputs[i];
+  if(saved&&!n.stream&&!n.audio&&!n.port)opts.unshift(['saved','↻ '+saved.label]);
   if(n.stream||n.audio)opts.unshift(['local',n.audio?'File':n.inputName||'Mic']);
   opts.push(['more','File / Mic…']);
-  row.append(pick(title(i)+' input',opts,n.port?String(n.port):n.stream||n.audio?'local':'0',v=>{
+  row.append(pick(title(i)+' input',opts,n.port?String(n.port):n.stream||n.audio?'local':saved?'saved':'0',v=>{
     if(v==='more'){source(i);return}
-    if(v==='local')return;
+    if(v==='local'||v==='saved')return;
     silence(true);assign(i,+v);refreshIO();messageIO('Input berubah. Klik Buka output setelah memeriksa level.')
   }),pick(title(i)+' output',[['main','MAIN LR'],...ports],direct[i],v=>{direct[i]=v;repatch();render()}));
   $('mapRows').append(row)
@@ -710,7 +737,11 @@ function mapOutputs(){
  patch.fill('off');changeMode(true);refreshIO()
 }
 function routing(i){
- if(busy)return;init();if(!fixed&&capacity()!==countOut){countOut=capacity();patch=defaults(countOut);direct.fill('main')}
+ if(busy)return;init();if(!pendingOutput&&capacity()!==countOut){
+  if(!fixed&&direct.every(v=>v==='main')&&patch.every((v,k)=>v===defaults(countOut)[k])){
+   countOut=capacity();patch=defaults(countOut)
+  }else{pendingOutput=true;silence(true)}
+ }
  show('Routing • USB audio',`<div id="io">
  <div class="top"><div class="row"><button id="monitorMode" onclick="changeMode(false)">Stereo</button><button id="portMode" onclick="changeMode(true)">USB I/O</button><button id="stopOut" onclick="silence(!quiet)">Mute semua</button></div>
  <p><em id="outState"></em></p><small id="notice" role="status">Gunakan headphone. Perubahan port akan mematikan output sementara.</small></div>
@@ -719,14 +750,14 @@ function routing(i){
  <p id="deviceInfo" role="status">Mencari perangkat audio…</p></div>
  <div class="rack"><div class="box"><label for="inDev"><em>01　INPUT</em>　Pilih perangkat</label><select aria-label="Perangkat input" id="inDev"></select>
  <select hidden id="inDevPair" aria-label="Pasangan rekaman USB"></select><small id="inHint"></small><button id="applyRack" onclick="lockIO(openInput)">Hubungkan input</button> <button id="detach" onclick="silence(true);releaseRack();refreshIO()">Lepas</button><small id="inStatus"></small></div>
- <div class="box"><label for="outDev"><em>02　OUTPUT</em>　Pilih perangkat</label><select aria-label="Perangkat output" id="outDev"></select><button hidden id="chooseOutput" onclick="lockIO(chooseOutput)">Pilih via browser</button> <button onclick="lockIO(openOutput)">Terapkan & reset port OUT</button><small id="outStatus"></small></div></div>
+ <div class="box"><label for="outDev"><em>02　OUTPUT</em>　Pilih perangkat</label><select aria-label="Perangkat output" id="outDev"></select><button hidden id="chooseOutput" onclick="lockIO(chooseOutput)">Pilih via browser</button> <button onclick="lockIO(openOutput)">Terapkan output</button><small id="outStatus"></small></div></div>
  <h3>03　Bus → Output</h3><div class="pairs" id="busPatch"></div>
  <h3>04　Channel → Port</h3><p>Di mode USB I/O, memilih OUT menggantikan MAIN LR untuk channel itu. Direct Out mengikuti fader CH pada MAIN, tanpa master atau echo. AUX tetap independen. Port yang sama akan menjumlahkan sinyal.</p>
  <div class="row"><button id="matchIn" onclick="mapInputs()">Input 1:1</button><button onclick="mapOutputs()">Direct Out 1:1</button></div>
  <div class="map"><em>CH</em><em>INPUT</em><em>OUTPUT</em></div><div id="mapRows"></div></div>`);
  refreshIO();
  $('chooseOutput').hidden=!(navigator.mediaDevices?.selectAudioOutput&&ctx.setSinkId);
- scan({input:rack?.id||'',output:ctx.sinkId||''});$('panel').scrollTop=0;
+ scan({input:links.selectedIn,output:links.selectedOut});$('panel').scrollTop=0;
  if(Number.isInteger(i)){let r=$('map'+i);r.classList.add('flag');r.scrollIntoView({block:'center'})}
 }
 
@@ -762,6 +793,7 @@ function knobs(i){
    d.setAttribute('aria-valuenow',v);d.setAttribute('aria-valuetext',out.textContent)
   }
   function change(v){
+   changed();
    v=limit(Math.round(v*10)/10,lo,hi);
    if(k){c.tone[k-1]=v;param(channels[i].eq[3-k].gain,v)}
    else{c.trim=v;param(channels[i].input.gain,db(v))}
@@ -808,7 +840,7 @@ function edit(i){
  <div id="tuning"></div>
  </div><div id="processing"></div>`);
  $('panel').scrollTop=0;
- $('label').value=c.name;$('label').oninput=e=>{c.name=e.target.value.trim();render()};
+ $('label').value=c.name;$('label').oninput=e=>{c.name=e.target.value.trim();changed();render()};
  if(!rotary)slider('Gain dB',-24,18,c.trim,v=>c.trim=v,.1);slider('Comp dB',-60,0,c.comp,v=>c.comp=v);
  slider('Echo %',0,100,c.send,v=>c.send=v);
  for(const row of document.querySelectorAll('#body>label'))$('processing').append(row);
@@ -822,7 +854,7 @@ function edit(i){
   };return input
  });
  const buttons=[...document.querySelectorAll('.bands button')];
- buttons.forEach((b,k)=>b.onclick=()=>{chosen[i]=k;refresh()});
+ buttons.forEach((b,k)=>b.onclick=()=>{chosen[i]=k;changed();refresh()});
  function refresh(){
   const k=chosen[i],band=c.eq[k];
   $('peq').style.setProperty('--tone',bandInk[k]);
@@ -839,10 +871,81 @@ function spectrum(){init();show('Analyzer • '+labels[bus],'<canvas id="fft"></
  let c=$('fft'),g=c.getContext('2d'),data=new Float32Array(an.frequencyBinCount);c.width=800;c.height=300;
  function paint(){if(!$('panel').open||!c.isConnected)return;an.getFloatFrequencyData(data);g.clearRect(0,0,800,300);g.fillStyle='#38e5d2';
  for(let x=0;x<800;x+=4){let y=Math.max(0,90+data[Math.round(20*1000**(x/800)*an.fftSize/ctx.sampleRate)])*300/90;g.fillRect(x,300,3,-y)}frame=requestAnimationFrame(paint)}paint()}
-function scenes(){show('Scenes','<p>Simpan pengaturan di browser ini. Input, perangkat dan pemetaan port USB tidak ikut disimpan.</p>');
+function scenes(){show('Scenes','<p>Perubahan disimpan otomatis di browser ini, termasuk pemetaan USB. Setelah refresh, hubungkan ulang sumber audio. Slot scene manual hanya menyimpan parameter mixer.</p>');
  for(let i=1;i<=4;i++){let key='inpoin-mixer-v1-'+i,row=document.createElement('div');row.className='row';row.innerHTML='<b>Scene 0'+i+'</b><button>Simpan</button><button>Muat</button>';
  row.children[1].onclick=()=>{if(!localStorage.getItem(key)||confirm('Timpa scene?')){localStorage.setItem(key,JSON.stringify(state));scenes()}};
  row.children[2].disabled=!localStorage.getItem(key);row.children[2].onclick=()=>{if(confirm('Muat pengaturan termasuk volume?')){init();state=JSON.parse(localStorage.getItem(key));setBus(0);$('panel').close();setTimeout(render,100)}};$('body').append(row)}
- let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);$('panel').close()}};$('body').append(b)}
+ let b=document.createElement('button');b.textContent='Reset mixer';b.onclick=()=>{if(confirm('Lepas semua input dan reset mixer?')){channels.forEach((n,i)=>clearInput(i));state=fresh();releaseRack();links=emptyLinks();pendingOutput=false;chosen.fill(0);fixed=false;quiet=false;direct.fill("main");patch=defaults(countOut);if(ctx)wire();start=0;setBus(0);saveNow();$('panel').close()}};$('body').append(b)}
+// Only mixer parameters and device references are serialized, never live audio.
+const saveKey='inpoinlabs.digital-mixer.session.1';
+const emptyLinks=()=>({inputs:Array(16).fill(null),rack:'',out:'',selectedOut:'',selectedIn:''});
+let links=emptyLinks(),pendingOutput=false,saveTimer,dirty=false,ready=false;
+function savedText(label,error=false){
+ $('saveState').textContent=label;$('saveState').style.color=error?'#ffb686':'#79e6bd'
+}
+function saveNow(){
+ if(!ready||!dirty)return;
+ clearTimeout(saveTimer);
+ try{
+  localStorage.setItem(saveKey,JSON.stringify({state,bus,start,chosen,fixed,quiet,countOut,patch,direct,links}));
+  dirty=false;savedText('✓ Tersimpan')
+ }catch{savedText('Gagal menyimpan • cek penyimpanan browser',true)}
+}
+function changed(){
+ if(!ready)return;
+ if(!dirty)savedText('Menyimpan…');
+ dirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(saveNow,180)
+}
+function recover(){
+ try{
+  const s=JSON.parse(localStorage.getItem(saveKey)||'null');if(!s)return;
+  const valid=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
+  const slot=(x,n)=>Number.isInteger(x)&&valid(x,0,n-1);
+  const vec=(a,n,ok)=>Array.isArray(a)&&a.length===n&&a.every(ok);
+  const vol=v=>valid(v,-61,6),flag=v=>typeof v==='boolean';
+  const route=v=>typeof v==='string'&&(v==='off'||(/^\d{1,2}(\+\d{1,2})?$/.test(v)&&v.split('+').every(n=>valid(+n,1,s.countOut))));
+  const channel=c=>typeof c.name==='string'&&flag(c.mute)&&flag(c.solo)&&valid(c.pan,-100,100)&&valid(c.trim,-24,18)&&valid(c.send,0,100)&&valid(c.comp,-60,0)
+   &&vec(c.vol,7,vol)&&vec(c.eq,4,a=>Array.isArray(a)&&valid(a[0],20,20000)&&valid(a[1],-15,15)&&valid(a[2],.2,12))
+   &&(!c.mode||['peq','knob'].includes(c.mode))&&(c.mode!=='knob'||vec(c.tone,3,n=>valid(n,-15,15)));
+  const st=s.state;
+  if(![0,8].includes(s.start)||!slot(s.bus,7)||!vec(s.chosen,16,x=>slot(x,4))||!flag(s.fixed)||!flag(s.quiet)
+   ||!Number.isInteger(s.countOut)||!valid(s.countOut,1,32)||!vec(s.patch,7,route)||!vec(s.direct,16,v=>v==='main'||route(v))
+   ||!vec(st.ch,16,channel)||!vec(st.main,7,m=>vol(m.vol)&&flag(m.mute))||!valid(st.time,40,1200)||!valid(st.ret,0,100)||!valid(st.repeat,0,80)
+   ||!vec(s.links.inputs,16,v=>v===null||(typeof v.label==='string'&&typeof v.key==='string'&&slot(v.port,33)))
+   ||!['rack','out','selectedOut','selectedIn'].every(k=>typeof s.links[k]==='string'))throw Error('settings');
+  ({state,bus,start,fixed,quiet,countOut,patch,direct,links}=s);
+  chosen.splice(0,16,...s.chosen);
+  pendingOutput=!!links.out;
+  savedText('✓ Dipulihkan')
+ }catch{savedText('Pengaturan tidak dapat dimuat',true)}
+}
+window.addEventListener('pagehide',saveNow);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='outDev')links.selectedOut=t.value;
+ else if(t.id==='inDev')links.selectedIn=t.value;
+ else if(t.id==='chDev'&&t.dataset.channel){
+  const i=+t.dataset.channel;
+  if(!channels[i]?.node&&!channels[i]?.port)links.inputs[i]={key:t.value,label:t.selectedOptions[0].text,port:0}
+ }else return;
+ changed()
+});
+function restoreChoice(el,key){
+ if(key==='default')key='';
+ if(!key||el.value===key)return;
+ if(![...el.options].some(o=>o.value===key)){
+  const opt=new Option('Tersimpan • belum terdeteksi',key);opt.disabled=true;el.add(opt)
+ }
+ el.value=key;el.title=el.selectedOptions[0].text
+}
+function restorePorts(){
+ if(!rack)return;
+ links.inputs.forEach((ref,i)=>{
+  if(ref?.port&&ref.key===links.rack&&ref.port<=rack.size&&!channels[i].node&&!channels[i].port)assign(i,ref.port)
+ })
+}
+
+recover();ready=true;
 $('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
 </script></html>
