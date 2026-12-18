@@ -7,10 +7,16 @@ Mixer 32 channel yang berjalan di browser dengan Web Audio. Buka `index.html` di
 
 ## Mulai
 
-1. Pilih **+ Input** di CH 01 dan buka file audio. Gunakan headphone bila memilih mikrofon untuk menghindari feedback.
+1. Pilih **Input → Select** di CH 01 dan buka file audio. Gunakan headphone bila memilih mikrofon untuk menghindari feedback.
 2. Tekan **Play**. Naikkan fader CH 01 dan MASTER perlahan dari −∞ dB.
 3. Klik nama channel untuk mengganti label, mengatur gain, EQ parametrik empat band, dan kiriman echo.
 4. Pilih bank CH 01–08, CH 09–16, CH 17–24 atau CH 25–32. Geser area channel pada layar kecil.
+
+## Kontrol konsol
+
+Geser fader secara vertikal. Skala menyediakan ruang lebih banyak untuk penyetelan di dekat 0 dB. Batas atas tetap +6 dB. Angka di bawah fader adalah level setelan. Meter LED 24 segmen menunjukkan puncak sinyal sebelum fader channel dan sesudah master. Grafik spektrum EQ mengikuti sinyal yang masuk.
+
+Klik strip untuk memilih channel. **Sends** mengatur kiriman AUX dan FX untuk channel tersebut. Tombol salin dan tempel menyalin pengaturan DSP. **Settings** menampilkan status penyimpanan dan perangkat audio.
 
 ## Tema dan Master L/R
 
@@ -36,7 +42,7 @@ Gunakan versi HTTPS dan periksa **Studio → AudioWorklet OK**. Setelah cache of
 
 ## Simpan otomatis
 
-Mixer menyimpan perubahan di penyimpanan lokal browser. Setelah refresh, fader, PAN, mute, solo, nama, EQ, efek, bus, pilihan perangkat dan pemetaan USB akan dipulihkan di profil browser yang sama. Lihat indikator di bawah mixer. Slot Scenes manual tetap terpisah. Reset mixer juga memperbarui setelan otomatis.
+Mixer menyimpan perubahan di penyimpanan lokal browser. Setelah refresh, fader, PAN, mute, solo, nama, EQ, efek, bus, pilihan perangkat dan pemetaan USB akan dipulihkan di profil browser yang sama. Lihat indikator di Settings. Slot Scenes manual tetap terpisah. Reset mixer juga memperbarui setelan otomatis.
 
 Mode **Parametric** mendukung seret titik grafik, sedangkan **Tone Control** menyediakan Gain, High, Mid dan Low. Gain input digunakan di kedua mode.
 

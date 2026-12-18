@@ -310,6 +310,145 @@ body:not(.night) #pro .tiles button.on{background:#154ce5;color:white}
 .night .led{background:#233351}
 #bank article:focus-within{border-color:var(--ch)}
 @media(max-width:370px){header .brand h1{font-size:18px}header .brand small{font-size:9px}}
+/* Console geometry shared by Prism and Aurora. */
+body{--head:clamp(78px,10.45dvh,110px);--bar:clamp(52px,7.5dvh,78px);--side:clamp(76px,6.45vw,118px);--pad:clamp(6px,.95vw,18px);--paper:#eff3f9;--ink:#091c42;--pale:#fff;--mid:#e3e9f4;--line:#9aabc4;--sub:#102141;--key:clamp(12px,1.13vw,21px);--s:clamp(11px,.95vw,18px);--title:clamp(17px,1.47vw,27px);--shadow:0 2px 4px #04163838,inset 0 1px 2px #fffc;--cap:clamp(37px,5.15vh,55px);--cw:clamp(27px,2.14vw,40px);--ledw:clamp(14px,1.16vw,22px);--glow:#38daff}
+body.night{--paper:#030a20;--top:#020921;--ink:#f8fbff;--pale:#243456;--mid:#0c1831;--line:#576887;--sub:#e2eafb;--shadow:0 3px 5px #0009,inset 0 1px 2px #a2c6ff54}
+header{height:var(--head);padding:0 1.25vw;gap:.85vw;background:linear-gradient(#fff,#fff 80%,#e6ebf6);border-bottom:1px solid #a8b6c9}
+.night header{background:linear-gradient(110deg,#061630,#020722 64%,#041329);border-color:#00c6e3}
+.brand h1{font:900 clamp(24px,min(2.3vw,4.3vh),44px)/1.02 Arial;letter-spacing:1px;margin-bottom:1px}
+.brand small{font:bold clamp(12px,min(1.19vw,2.17vh),22px)/1.08 Arial;color:var(--ink)}
+.brand a{color:inherit}.brand a:hover{color:var(--accent)}
+header .brand{gap:1.1vw}
+.brand svg{height:calc(var(--head) * .74);width:6.35vw;min-width:60px;padding-right:1.3vw;border-color:currentColor}
+.brand svg path{stroke-width:3.65}
+.night .aurora{left:29%;width:53%;height:100%}
+header #power,header .more,header #theme,header #rec{font-size:clamp(14px,1.45vw,25px);padding:0 1.35vw;height:58%;border-radius:clamp(7px,.7vw,12px);box-shadow:0 2px 4px #00143144,inset 0 0 0 2px #fff7}
+header #power{background:linear-gradient(#235dfd,#05209f);border-color:#1445ee}
+header #power.on{background:linear-gradient(#277bff,#052cc5);color:#fff;border:1px solid #48dbff}
+header .more{color:#001d39!important}
+header #rec,header #theme{font-size:var(--s);padding:0 .8vw;height:45%;border-radius:9px;background:var(--pale);box-shadow:var(--shadow)}
+header #rec{margin-left:auto}header #theme{margin:0}
+header #rec.recording{background:#ec1647;color:white}
+#side{height:max(calc(100dvh - var(--head)),565px);background:linear-gradient(115deg,#032258,#001136);gap:.4vh;padding:1.25vh .62vw;overflow-y:auto}
+#side button{flex:1;max-height:10vh;min-height:54px;display:grid;justify-items:center;align-content:center;gap:.77vh;font-size:var(--s);padding:0;border-radius:.65vw}
+#side button:before{margin:0;width:clamp(21px,1.88vw,34px);height:clamp(21px,1.88vw,34px)}
+#side button:last-child{border-radius:0;border-top:1px solid #7991b0;margin-top:1.3vh}
+#side .active,nav button.on,header .more{background:linear-gradient(#00ffe0,#00e8cf 38%,#00fcde);color:#021535;border:1px solid #02bdad;box-shadow:inset 0 0 0 2px #ffffff59,0 2px 4px #0003}
+#side .active{background:linear-gradient(#00fbd4,#00e5ff)}
+nav{height:var(--bar);padding:0 1vw;gap:.6vw;box-shadow:0 2px 6px #14244842;scrollbar-width:thin}
+.night nav{background:linear-gradient(#0d1d40,#07112c);border-color:#365580}
+nav button,nav #mix,.quick button{padding:0 .77vw;font:700 var(--key)/1 Arial;box-shadow:var(--shadow);height:64%;border-radius:.54vw;min-width:0;flex:none}
+nav #mix{display:block;background:#071d41;color:#23ffeb;border:1px solid #1bd3ed;font-size:var(--key)}
+nav .quick{margin-left:auto;display:flex;align-items:center;height:64%;padding-left:.75vw;gap:.6vw;border-left:1px solid var(--line)}
+.quick button{width:clamp(33px,2.8vw,52px);font-size:clamp(19px,1.6vw,30px);height:100%;padding:0;line-height:1}
+footer{display:none}
+main{height:calc(100dvh - var(--head) - var(--bar));min-height:510px;padding:2vh 1.25vw 1.7vh .57vw;gap:.6vw}
+#bank{grid-template-columns:repeat(8,minmax(112px,1fr));gap:.28vw;scrollbar-width:thin}
+#bank article,#master{border:1px solid #9caeca;border-radius:clamp(8px,.91vw,17px);background:linear-gradient(90deg,#e5ebf4,#f7f9fe 8%,#eff3fa 76%,#e0e8f5);box-shadow:inset 0 2px 4px #fff,0 2px 5px #10295633}
+#bank article{padding:0 .35vw 1.6vh;gap:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:6.8% 8% 17.8% 10.2% 5.2% minmax(0,1fr) 5.9%}
+.night #bank article{background:linear-gradient(115deg,#132345,#08132d 40%,#020b20 85%,color-mix(in srgb,var(--ch) 21%,#05122c));box-shadow:inset 0 1px 6px #5c9be61c}
+body #bank article button.name,body:not(.night) #bank article button.name,#master h3{padding:0;margin:0 -.35vw;font-size:var(--title);line-height:1;letter-spacing:0;background:linear-gradient(150deg,#ffffff14,transparent 65%),linear-gradient(color-mix(in srgb,var(--strip) 88%,#fff),var(--strip) 40%,color-mix(in srgb,var(--strip) 88%,#0c0031));border:0;box-shadow:inset 0 2px 3px #fff6,0 1px 2px #0b163434;text-shadow:0 2px 3px #0010395e}
+.night #bank article button.name{box-shadow:inset 0 2px 3px #fffa,0 2px 14px color-mix(in srgb,var(--strip) 35%,transparent)}
+#bank article .src{display:flex;align-items:center;justify-content:space-between;gap:.35vw;padding:0;background:none;border:none;color:var(--ink);box-shadow:none;font-size:var(--s)}
+#bank article .src:before{content:'Input'}
+.src span{display:block;flex:1;position:relative;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);padding:.68vh 1.25vw .68vh .25vw;border-radius:7px;font-size:var(--s);background:linear-gradient(var(--pale),var(--mid));box-shadow:inset 0 1px 2px #01152e15}
+.src span:after{content:'';width:.42vw;height:.42vw;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);position:absolute;right:.45vw;top:32%}
+#bank article canvas{height:100%;background:#03102b;border-radius:7px;border:1px solid #193056;box-shadow:0 1px 2px #0005}
+.night #bank article canvas{border-color:#455777}
+#bank article .pan{align-self:stretch;justify-content:space-around;gap:2px;font-size:var(--s)}
+#bank article .pan b{font-size:var(--s);border:1px solid var(--line);border-radius:6px;padding:.7vh .14vw;min-width:2.45vw;box-shadow:var(--shadow);background:linear-gradient(var(--pale),var(--mid));white-space:nowrap}
+.pan i{width:clamp(33px,min(2.9vw,5.6vh),57px);height:auto;aspect-ratio:1;background:conic-gradient(from 0deg,var(--strip) 0deg max(0deg,var(--angle)),var(--line) max(0deg,var(--angle)) 138deg,transparent 138deg 222deg,var(--line) 222deg min(360deg,calc(360deg + var(--angle))),var(--strip) min(360deg,calc(360deg + var(--angle))) 360deg)}
+.night .pan i{--strip:var(--ch)}
+.pan i:before{inset:9%;border:1px solid #8e9db3;background:linear-gradient(130deg,#fff,#edf1f6 52%,#b6c4d9);box-shadow:inset 0 1px 2px #fff,0 4px 5px #0f193a5c}
+.pan i:after{inset:13% 47% 51%;transform-origin:50% 103%;background:#102346}
+#bank article>.row{gap:.42vw;padding:0 .27vw}
+#bank article .row button,#master .mute,#master #linkLR{height:100%;padding:0;font-size:var(--s);border-radius:.5vw;box-shadow:var(--shadow)}
+#bank article button.mute,#master button.mute{color:white;border:1px solid #bd0033;background:linear-gradient(#ff355c,#f50837 50%,#df0037)}
+#bank article button.mute.on,#master button.mute.on{background:#ad0022;box-shadow:inset 0 3px 4px #65021c,0 0 9px #ff063c;border:2px solid #ffbbca}
+button.mute.on:before{content:'● ';font-size:.75em}
+#bank article>button.portLabel{position:absolute;top:49%;right:6px;z-index:2}
+#bank article output,#master .twins output{background:linear-gradient(#112643,#031029);border:2px solid var(--ch);box-shadow:0 2px 4px #0818355e,inset 0 1px 4px #5d94cb66;display:flex;align-items:center;justify-content:center;border-radius:9px;padding:0;margin:0 .25vw;font:bold clamp(14px,1.28vw,24px) Arial;white-space:nowrap}
+body:not(.night) #bank article output{color:white;border-color:var(--strip)}
+#buses{width:5.15vw;min-width:66px;justify-content:flex-start;gap:2.12vh;padding-top:.5vh}
+#buses button{flex:none;height:9.4%;font-size:var(--s);border-radius:11px;box-shadow:var(--shadow);border-left:1px solid var(--line);position:relative;overflow:hidden}
+#buses button:before{content:'';position:absolute;left:0;top:13%;bottom:13%;width:.32vw;background:var(--ch);border-radius:0 4px 4px 0;box-shadow:0 0 10px var(--ch)}
+#buses button.on{color:#e8feff;border:2px solid #04ebf5;background:linear-gradient(#073557,#02102b);box-shadow:0 0 7px #00dfeb88}
+#buses button.on:before{display:none}
+#master{--strip:#104df1;min-width:145px;width:11.65vw;display:grid;grid-template-columns:1fr;grid-template-rows:9.6% 5% 5% minmax(0,1fr) 5.3%;gap:0;padding:0 .56vw 1.6vh;background:linear-gradient(110deg,#d8f0ff,#b6d9ff 70%,#97d0ff)}
+.night #master{--strip:#008e9a;background:linear-gradient(#015360,#04102a 47%,#07142b 75%,#007e80);box-shadow:inset 0 -16px 42px #00fce686}
+#master h3{display:grid;place-items:center;margin:0 -.56vw;font-size:clamp(18px,1.63vw,28px)}
+#master em{font-size:var(--s);margin:auto}
+#master .twins{position:relative;gap:.3vw;padding:2vh 0}
+#master .twins section{gap:0}
+#master .twins b{font-size:var(--key)}
+#master .twins output{font-size:clamp(12px,1vw,19px);height:4.7vh;min-height:29px;margin:0;border-width:1px}
+#master .mute{margin:0}
+#bank .rail,#master .rail{margin:2.1vh 0 1.5vh;display:grid;grid-template-columns:27% 43% 30%;gap:0;min-height:0;position:relative;align-items:stretch}
+.scale{position:relative;margin:calc(var(--cap)/2) 0;width:auto;font:700 clamp(10px,.92vw,17px)/1 Arial;color:var(--ink)}
+.scale:before{content:'dB';position:absolute;right:26%;top:calc(0px - var(--cap) * .51)}
+.scale span{transform:translateY(-50%);right:0;white-space:nowrap}
+.scale span:after{display:inline-block;content:'';width:.57vw;height:1px;background:var(--sub);margin-left:.32vw;vertical-align:middle}
+.scale .zero:after{height:2px}
+.slot{position:relative;min-height:0;display:grid;justify-items:center}
+.slot:before{content:'';position:absolute;inset:1.5% auto;width:clamp(9px,.85vw,16px);border-radius:12px;background:linear-gradient(90deg,#10141d,#03050b 56%,#252b39);box-shadow:0 1px 2px #fff,0 0 0 1px #0003,inset 0 2px 4px #000}
+.night .slot:before{background:#020611;box-shadow:0 0 0 1px #91aacb,inset 0 1px 4px black}
+.travel{position:absolute;inset:calc(var(--cap) / 2) 0;pointer-events:none}
+.cap{position:absolute;top:var(--pos);left:50%;transform:translate(-50%,-50%);height:var(--cap);width:var(--cw);border-radius:27% / 21%;border:1px solid #92a3bc;background:linear-gradient(165deg,#fff8,transparent 45%),linear-gradient(#fff,#f4f8ff 37%,#e6edf7 64%,#c5d1de);box-shadow:0 4px 5px #07112685,inset 1px 2px 3px #fff,inset -1px -2px 2px #93a5be9e}
+.cap:before,.cap:after{content:'';position:absolute;height:6.5%;left:17%;right:17%;top:41%;border-radius:10px;background:#a5afbe;box-shadow:0 1px 1px #fff,inset 0 1px 1px #09173055}
+.cap:after{top:55%}
+.night .cap:before,.night .cap:after{background:#162238}
+.slot input.fader,#master .slot input.fader{position:absolute;inset:0;height:100%;width:100%;opacity:0;z-index:1;margin:0;touch-action:none}
+.slot input:focus-visible+.travel .cap{outline:3px solid var(--accent);outline-offset:2px}
+.rail .led,#master .rail .led{mask:none;position:relative;width:var(--ledw);margin:calc(var(--cap) * .6) auto;background:#010513;box-shadow:0 0 0 2px #020818,0 0 0 3px #94a3bd;border-radius:4px;padding:0;overflow:hidden;align-self:stretch}
+.led:before,.led i{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to bottom,#152137 0 calc(100% / 24 - 2px),transparent calc(100% / 24 - 2px) calc(100% / 24))}
+.led i{display:grid;grid-template-rows:repeat(24,1fr);background:none}
+.rail .led i b{display:block;background:var(--lamp);margin:1px;border-radius:2px;box-shadow:inset 0 0 2px #fff9,0 0 5px color-mix(in srgb,var(--lamp) 56%,transparent)}
+#master .rail{grid-template-columns:58% 42%;margin:1vh 0 1.7vh}
+#master .twins{padding-left:17%}
+#master section:first-child .scale{display:block;position:absolute;left:-54%;width:53%;inset-block:0;margin:calc(var(--cap)/2) 0}
+#master .cap{width:calc(var(--cw) * .94);height:calc(var(--cap) * 1.12)}
+#master .led{margin:calc(var(--cap) * .5) auto}
+#master .twins section>b{position:relative;left:-20%}
+@media(max-width:1399px){nav button,nav #mix{padding:0 .58vw}#bank{grid-template-columns:repeat(8,minmax(106px,1fr))}#master{min-width:137px}}
+@media(max-width:1150px){nav button,nav #mix{font-size:12px}#side button{font-size:12px}#bank .src:before{font-size:11px}.scale span:after{width:5px}#bank article .pan b{min-width:28px}.src span{padding-right:15px}.src span:after{right:6px;width:5px;height:5px}}
+@media(max-width:900px){
+ body{--side:0px;--head:66px;--bar:48px;--cap:36px;--cw:26px;--ledw:12px}
+ header{padding:0 6px;gap:6px;overflow:auto}header .brand h1{font-size:18px}header .brand small{font-size:10px}.brand svg{min-width:26px;width:30px;padding:0 4px 0 0}header .brand{margin:0}
+ header #theme,header #power,header .more,header #rec{font-size:12px;padding:0 8px;height:36px}
+ header #theme{order:-3;margin-left:auto}header #rec{margin-left:0}
+ #side{height:42px;min-height:0;gap:0;padding:0 5px;align-items:center;position:static}
+ #side button,#side button:last-child{min-height:34px;height:34px;min-width:65px;display:block;margin:0;border:0}
+ #side button:before{display:none}
+ nav{padding:0 6px;gap:5px}nav button,nav #mix{padding:0 7px;height:34px}
+ main{height:calc(100dvh - var(--head) - var(--bar) - 42px);padding:6px 4px;gap:5px}
+ #bank{grid-template-columns:repeat(8,minmax(113px,1fr));gap:4px}
+ #bank article{padding:0 5px 8px}body #bank article button.name,body:not(.night) #bank article button.name{margin:0 -5px}
+ #master{min-width:108px;padding:0 4px 8px}#master h3{margin:0 -4px;font-size:16px}#master .twins output{font-size:10px}
+ #master .twins{padding-left:0;gap:4px}#master section:first-child .scale{display:none}
+ #master .rail{grid-template-columns:58% 42%}
+ #master .twins section>b{left:0}
+ #bank article>.row{gap:5px}
+}
+@media(max-height:695px){#bank .rail,#master .rail{margin:10px 0}body{--cap:32px}#bank article .pan{min-height:0}.pan i{width:30px}#side button{min-height:49px}.scale{font-size:10px}}
+@media(max-width:390px){header #theme{font-size:0}header #theme:first-letter{font-size:16px}}
+header #theme,header #rec{color:var(--ink)}
+.night #bank article .row button.mute,.night #master button.mute{color:white}
+.night #bank .row button.mute.on,.night #master button.mute.on{box-shadow:0 0 8px #ff2344,inset 0 3px 5px #65021c}
+#bank article .row button.solo.on{background:#ffcf24;color:#2d1600}
+nav button,nav #mix{padding-inline:.61vw}
+nav #mix option{background:#0b1834;color:white}
+nav .quick button{padding:0}
+#master .twins section>b{left:-10%}
+#master .twins section:first-child .scale{font-size:clamp(10px,.84vw,16px)}
+#bank article button.src span{min-width:0}
+#bank article .name:focus-visible,#bank article .src:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#bank .slot:focus-within .cap{box-shadow:0 2px 6px #051024aa,inset 1px 2px 3px #fff}
+.night .aurora{left:30%;width:49%}
+.night header #theme,.night header #rec{background:#0b183bdd}
+.night #buses button.on{background:#09254c;color:white}
+#master .twins .rail .led{margin-block:calc(var(--cap) * .55)}
+@media(min-width:1400px){nav{gap:.55vw}#bank article .name{letter-spacing:.5px}}
+@media(max-width:900px){nav button,nav #mix{padding-inline:7px}.pan i:after{inset:13% 47% 51%}}
 </style>
 <header><div class="brand"><svg width="42" height="38" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg><div><h1>DIGITAL MIXER</h1><small>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer">Muhammad Dimas Saputro</a></small><small>Inpoin Labs - Ngawi, Indonesia</small></div></div>
 <svg class="aurora" viewBox="0 0 700 88" preserveAspectRatio="none" aria-hidden="true"><defs>
@@ -317,13 +456,25 @@ body:not(.night) #pro .tiles button.on{background:#154ce5;color:white}
 <filter id="blur" x="-25%" y="-100%" width="150%" height="300%"><feGaussianBlur stdDeviation="12"/></filter>
 <path id="wave" d="M0 79C136 104 222 6 320 39S476 105 587 42L710 -20M0 63C86 82 127 8 233 35S355 121 548 27L673 -15M115 92C187 81 288 -9 400 14S520 84 708 2"/></defs>
 <g stroke="url(#rain)" fill="none"><use href="#wave" stroke-width="19" filter="url(#blur)" opacity=".68"/><use href="#wave" stroke-width="1.6"/></g></svg>
-<button id="theme" onclick="modeTheme(!document.body.classList.contains('night'))"></button>
+<small hidden id="rate">STEREO • WEB AUDIO</small><button id="rec" onclick="recUI()" title="Recorder">Recorder</button><button id="theme" onclick="modeTheme(!document.body.classList.contains('night'))"></button>
 <button id="power" onclick="togglePower()">◉ Audio Off</button><button class="more" onclick="studio()">Studio</button></header>
 <div id="side" role="navigation" aria-label="Tools">
-<button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button onclick="metersUI()">Meters</button><button onclick="recUI()" id="rec">Recorder</button></div>
-<nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button><button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><button id="third" onclick="page(16)">CH 17–24</button><button id="fourth" onclick="page(24)">CH 25–32</button><select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button hidden class="transport" onclick="playAll()">▶︎ Play</button><button hidden class="transport" onclick="pauseAll()">II Pause</button><button onclick="channel()">Channel</button><button onclick="dynamicsUI()">Dynamics</button><button onclick="outputUI()">Output</button><button onclick="groupsUI()">Groups</button><button onclick="undoMix(-1)" title="Undo">↶</button><button onclick="undoMix(1)" title="Redo">↷</button><small id="rate">STEREO • WEB AUDIO</small><button onclick="help()">?</button></nav>
+<button data-ico="0" class="active" onclick="setBus(0)">Mixer</button>
+<button data-ico="5" onclick="edit(selected)">EQ</button>
+<button data-ico="1" onclick="routing()">Routing</button>
+<button data-ico="3" onclick="dynamicsUI()">Dynamics</button>
+<button data-ico="7" onclick="fx()">FX</button>
+<button data-ico="4" onclick="scenes()">Scenes</button>
+<button data-ico="8" onclick="settingsUI()">Settings</button>
+<button data-ico="9" onclick="help()">About</button></div>
+<nav><button id="muted" class="mute on" hidden onclick="routing()">MUTED • Routing</button>
+<button id="first" onclick="page(0)">CH 01–08</button><button id="second" onclick="page(8)">CH 09–16</button><button id="third" onclick="page(16)">CH 17–24</button><button id="fourth" onclick="page(24)">CH 25–32</button>
+<select aria-label="Mix bus" id="mix" onchange="setBus(this.selectedIndex)"></select><button hidden class="transport" onclick="playAll()">▶︎ Play</button><button hidden class="transport" onclick="pauseAll()">II Pause</button>
+<button onclick="channel()">Channel</button><button onclick="outputUI()">Output</button><button onclick="groupsUI()">Groups</button><button onclick="spectrum()">Analyzer</button><button onclick="sendUI()">Sends</button><button onclick="metersUI()">Meters</button>
+<div class="quick"><button onclick="undoMix(-1)" title="Undo" aria-label="Undo">↶</button><button onclick="undoMix(1)" title="Redo" aria-label="Redo">↷</button><button onclick="copyStrip()" title="Copy DSP" aria-label="Copy DSP">⧉</button><button onclick="pasteStrip()" title="Paste DSP" aria-label="Paste DSP"><svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" fill="none" stroke-width="2"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="2" width="6" height="5" rx="1" fill="var(--pale)"/><path d="M9 12h6m-6 4h6"/></svg></button><button onclick="settingsUI()" aria-label="Settings" title="Settings">⚙︎</button></div>
+</nav>
 <main><div id="bank"></div><aside id="buses"></aside><article id="master"></article></main>
-<footer><span id="saveState" role="status">Simpan otomatis</span> · <em id="mode">MAIN LR</em> · Klik + Input untuk memilih audio. Naikkan fader channel dan master.</footer>
+<footer><span id="saveState" role="status">Simpan otomatis</span> · <em id="mode">MAIN LR</em> · Klik Input untuk memilih audio. Naikkan fader channel dan master.</footer>
 <div id="toast" hidden role="status"></div><dialog id="panel"><button style="float:right" onclick="panel.close()">✕</button><section id="body"></section></dialog>
 <script>
 'use strict';
@@ -442,7 +593,8 @@ function led(a,id){
  let el=$(id);if(!el)return;a.getFloatTimeDomainData(a.data);let p=0;
  if(ctx.state==='running')for(let x of a.data)p=Math.max(p,Math.abs(x));
  let v=Math.min(100,Math.max(0,100+20*Math.log10(p)/.6));a.level=Math.max(v,(a.level||0)-4);
- el.style.clipPath='inset('+(100-a.level)+'% 0 0)';
+ const n=Math.ceil(a.level*.24);
+ if(el.lit!==n){el.style.clipPath='inset('+(100-n*100/24)+'% 0 0)';el.lit=n}
 }
 // Meter both sides after EQ. PAN, dynamics and faders do not change this trace.
 function spectrumTap(last){
@@ -478,7 +630,7 @@ function paintSpectrum(canvas,i,live){
    g.lineTo(x+(j+.5)*dx,y+height*(1-levels[j]))
   }
   if(visible){
-   g.strokeStyle=colors[i]+'b0';g.lineWidth=big?1.5:1;g.stroke();
+   if(big){g.strokeStyle=colors[i]+'b0';g.lineWidth=1.5;g.stroke()}
    g.lineTo(x+width,y+height);g.lineTo(x,y+height);g.closePath();
    g.fillStyle=view.fill;if(big)g.fill();else for(let j=0;j<n;j++)g.fillRect(x+j*dx,y+height*(1-levels[j]),dx*.78,height*levels[j])
   }
@@ -527,9 +679,24 @@ function setupPan(i){
 }
 
 function tick(){refreshSpectra();for(const i of visibleInputs())led(channels[i].a,'l'+i);meters.forEach((a,i)=>led(a,'m'+i));setTimeout(tick,40)}
-const lamp=id=>'<div class="led"><i id="'+id+'"></i></div>';
+// Equal spacing for the labeled console marks. The last step is full attenuation.
+const marks=[6,3,0,-3,-6,-10,-15,-20,-30,-40,-60,-61],intervals=marks.length-1;
+function taper(value){
+ const j=marks.findIndex(n=>value>=n);
+ if(j<=0)return j===0?0:100;
+ return (j-1+(marks[j-1]-value)/(marks[j-1]-marks[j]))*100/intervals
+}
+function untaper(position){
+ const x=Math.min(1,Math.max(0,position))*intervals,k=Math.min(intervals-1,Math.floor(x));
+ return marks[k]+(marks[k+1]-marks[k])*(x-k)
+}
+const lamp=id=>`<div aria-hidden="true" class="led"><i id="${id}">${['#ff151d','#ff3a00','#ff7300','#ffa600','#ffda00','#fff300','#fffa00','#d6ff00','#a1ff00','#78ff00','#52ff00','#37ff00','#1cff00','#04ff11','#00ff36','#00ff58','#00ff75','#00ff88','#00ffa1','#00ffb3','#00ffcb','#00ffde','#00ffed','#00faff'].map(c=>'<b style="--lamp:'+c+'"></b>').join('')}</i></div>`;
 function rail(i,v){
- return '<div class="rail"><div class="scale">'+[6,0,-6,-12,-18,-24,-36,-48,-60].map(x=>'<span class="'+(x?'':'zero')+'" style="bottom:'+((x+61)/67*100)+'%">'+x+'</span>').join('')+'</div><input aria-label="'+(i<0?(i===-1?'Master L':'Master R'):title(i))+' volume" class="fader" type="range" min="-61" max="6" step=".1" value="'+v+'" oninput="level('+i+',+this.value)">'+(i<0?lamp(i===-1?'m0':'m1'):lamp('l'+i))+'</div><output id="v'+i+'">'+fmt(v)+'</output>'
+ const label=i<0?(i===-1?'Master L':'Master R'):title(i);
+ const scale=marks.slice(0,-1).map((d,k)=>`<span class="${d?'':'zero'}" style="top:${k*100/intervals}%">${d>0?'+':''}${d}</span>`).join('');
+ return `<div class="rail" style="--pos:${taper(v)}%"><div aria-hidden="true" class="scale">${scale}</div>
+ <div class="slot"><input aria-label="${label} volume" aria-orientation="vertical" aria-valuetext="${fmt(v)}" class="fader" type="range" min="-61" max="6" step=".1" value="${v}" oninput="level(${i},+this.value)"><div class="travel"><div class="cap"></div></div></div>
+ ${lamp(i<0?(i===-1?'m0':'m1'):'l'+i)}</div><output id="v${i}">${fmt(v)}</output>`
 }
 function level(i,v){
  if(i<0){
@@ -559,7 +726,7 @@ function flip(i,k,b){
  sync();render()
 }
 function button(i,k,on){return `<button class="${k} ${on?'on':''}" onclick="flip(${i},'${k}',this)">${k.toUpperCase()}</button>`}
-const palette=['#00d6ba','#398aff','#9163ff','#cf4cff','#fe4ac5','#ff4168','#ff752f','#ffb21a'];
+const palette=['#00f3d7','#499dff','#9d74ff','#df69ff','#ff57cd','#ff466a','#ff8138','#ffb916'];
 const colors=list(32,i=>palette[i%8]);
 const busColors=['#3ce8ce','#65c6ff','#a296ff','#e299ff','#ffa9cf','#ffbf69','#90e692'];
 const bandInk=['#58ddff','#65e6a6','#ffbe61','#d69aff'];
@@ -569,7 +736,7 @@ const hzAt=x=>Math.round(20*1000**limit(x,0,1));
 let previewFilter;
 function geometry(canvas){
  const big=canvas.id==='large',w=canvas.clientWidth,h=canvas.clientHeight;
- const x=big?36:6,y=big?16:4,width=w-x-(big?19:6),height=h-y-(big?28:4);
+ const x=big?36:Math.round(w*.15),y=big?16:5,width=w-x-(big?19:5),height=h-y-(big?28:Math.round(h*.15));
  return {big,w,h,x,y,width,height,X:f=>x+width*freqNorm(f),Y:g=>y+height*(18-g)/36}
 }
 function draw(i,canvas){
@@ -581,7 +748,7 @@ function draw(i,canvas){
  if(canvas.width!==bw||canvas.height!==bh){canvas.width=bw;canvas.height=bh}
  if(base.width!==bw||base.height!==bh){base.width=bw;base.height=bh}
  g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
- const count=Math.max(1,Math.floor(width/(big?2:1.5)));
+ const count=Math.max(1,Math.floor(width/(big?2:3.1)));
  const prev=canvas.view,fill=canvas.getContext('2d').createLinearGradient(0,y,big?0:width,big?y+height:y);
  if(big){fill.addColorStop(0,colors[i]+'aa');fill.addColorStop(1,colors[i]+'25')}else ['#00d4ff','#00ed8a','#d4f536','#ff9441','#fc3397','#ab68ff'].forEach((c,k)=>fill.addColorStop(k/5,c));
  canvas.view={base,x,y,width,height,big,ratio,fill,edges:new Uint16Array(count+1),
@@ -602,6 +769,14 @@ function draw(i,canvas){
     g.fillText(f>=1000?f/1000+'k':f,X(f),h-12);
   if(!rotary)segment(X(eq[active][0]),y,X(eq[active][0]),y+height,ink+'88')
  }
+ if(!big){
+   g.font='500 '+Math.max(7,Math.min(11,w*.076,h*.104))+'px Arial';
+   g.textAlign='right';g.textBaseline='middle';g.fillStyle='#f0f6ff';
+   for(const v of [12,6,0,-6,-12]){g.fillText((v>0?'+':'')+v,x-3,Y(v));segment(x,Y(v),x+width,Y(v),'#2e4266')}
+   for(const f of [20,50,100,200,500,1000,2000,5000,10000,20000])segment(X(f),y,X(f),y+height,'#203559');
+   g.textAlign='center';
+   for(const f of (width<105?[20,100,1000,10000]:[20,100,500,2000,10000]))g.fillText(f>=1000?f/1000+'k':f,X(f),h-(h-y-height)*.46)
+ }
  const N=Math.ceil(width)+1,dbs=new Float32Array(N);
  // A detached filter shows the requested curve even while audio is paused.
  if(ctx||eq.some(b=>b[1]!==0)){
@@ -618,12 +793,12 @@ function draw(i,canvas){
  const color=big?'#e1f7ff':colors[i];
  g.save();g.beginPath();g.rect(x,y,width,height);g.clip();g.beginPath();
  dbs.forEach((v,j)=>g.lineTo(x+j*width/(N-1),Y(v)));
- g.strokeStyle=color;g.lineWidth=big?2.3:1.6;g.stroke();
+ g.strokeStyle=color;g.lineWidth=big?2.3:2.1;g.stroke();
  g.lineTo(x+width,Y(0));g.lineTo(x,Y(0));g.closePath();g.fillStyle=(big?ink:color)+'30';g.fill();g.restore();
  if(!rotary)for(const k of [0,1,2,3].filter(k=>k!==active).concat(active)){
-  const cx=X(eq[k][0]),cy=Y(eq[k][1]),r=big?11:3.5,tone=big?bandInk[k]:color;
+  const cx=X(eq[k][0]),cy=Y(eq[k][1]),r=big?11:Math.max(3.2,w*.026),tone=big?bandInk[k]:color;
   if(big&&k===active){g.beginPath();g.arc(cx,cy,15,0,2*Math.PI);g.strokeStyle=tone;g.lineWidth=1.5;g.stroke()}
-  g.beginPath();g.arc(cx,cy,r,0,2*Math.PI);g.fillStyle=tone;g.fill();g.lineWidth=1;g.strokeStyle='#08121a';g.stroke();
+  g.beginPath();g.arc(cx,cy,r,0,2*Math.PI);g.fillStyle=tone;g.fill();g.lineWidth=1;g.strokeStyle=big?'#08121a':'#f6fcff';g.stroke();
   if(big){g.fillStyle='#08111b';g.font='bold 12px system-ui';g.fillText(k+1,cx,cy)}
  }
  paintSpectrum(canvas,i,!!prev?.live)
@@ -696,15 +871,17 @@ function render(){
  $('mix').selectedIndex=bus;$('mode').textContent=labels[bus]+(fixed?(quiet?' • USB MUTED':' • USB'):(bus?' • Monitor':''));
  ['first','second','third','fourth'].forEach((id,i)=>$(id).className=!P().custom&&start===i*8?'on':'');
  $('buses').innerHTML=labels.map((l,k)=>`<button style="--ch:${busColors[k]}" class="${k===bus?'on':''}" onclick="setBus(${k})">${l}</button>`).join('');
- $('bank').innerHTML=list(8,k=>{let i=visibleInputs()[k],c=state.ch[i];return `<article style="--ch:${colors[i]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})">${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'+ Input'}</button><canvas id="eq${i}" title="Spektrum setelah EQ • Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan" title="Klik atau ketuk dua kali untuk kembali ke tengah"><span>PAN</span><i></i><b id="p${i}">${panText(c.pan)}</b><input id="pan${i}" aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
+ const stripInk=['#009e91','#075fff','#5923ec','#a80ed8','#cf0088','#ea113b','#ff5911','#f99b00'];
+ $('bank').innerHTML=list(8,k=>{let i=visibleInputs()[k],c=state.ch[i];return `<article style="--ch:${colors[i]};--strip:${stripInk[i%8]}"><button class="name" id="n${i}" onclick="edit(${i})"></button><button class="src" onclick="source(${i})"><span>${channels[i]?.port?'IN '+channels[i].port:channels[i]?.stream?'● Mic':channels[i]?.audio?'♫ File':'Select'}</span></button><canvas id="eq${i}" title="Spektrum setelah EQ • Seret titik PEQ atau klik untuk memperbesar"></canvas><label class="pan" title="Klik atau ketuk dua kali untuk kembali ke tengah"><span>PAN</span><i></i><b id="p${i}">${panText(c.pan)}</b><input id="pan${i}" aria-label="Pan ${i+1}" type="range" min="-100" max="100" value="${c.pan}"></label><div class="row">${button(i,'solo',c.solo)+button(i,'mute',c.mute)}</div>${rail(i,c.vol[bus])}<button onclick="edit(${i})">${fixed&&direct[i]!=='main'?(direct[i]==='off'?'OFF':'OUT '+direct[i].replace('+','/')):title(i)} · EQ</button></article>`}).join('');
  for(const i of visibleInputs()){if(fixed&&direct[i]!=='main')$('n'+i).parentElement.lastElementChild.classList.add('portLabel');$('n'+i).textContent=nameOf(i);if(links.inputs[i]&&!channels[i]?.node&&!channels[i]?.port){
-   const ref=links.inputs[i],btn=$('n'+i).nextElementSibling;btn.textContent=ref.port?'↻ IN '+ref.port:ref.label.startsWith('File · ')?'↻ Input':'↻ '+ref.label;btn.title=ref.label+' • Hubungkan ulang'
+   const ref=links.inputs[i],btn=$('n'+i).nextElementSibling.firstElementChild;btn.textContent=ref.port?'↻ IN '+ref.port:ref.label.startsWith('File · ')?'↻ Input':'↻ '+ref.label;btn.title=ref.label+' • Hubungkan ulang'
   }
-  if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling;b.textContent=b.title=channels[i].inputName}setupPan(i);bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
+  if(channels[i]?.inputName){let b=$('n'+i).nextElementSibling.firstElementChild;b.textContent=b.title=channels[i].inputName}$('n'+i).parentElement.addEventListener('pointerdown',()=>selected=i);
+  setupPan(i);bindGraph(i,$('eq'+i));draw(i,$('eq'+i))}
  const m=state.main[bus];
  $('master').innerHTML=`<h3>MASTER</h3><em>${labels[bus]}</em>
  <button id="linkLR" aria-pressed="${m.linked}" class="${m.linked?'on':''}" onclick="linkLRMix()" title="Saat ditautkan, kedua sisi mengikuti level yang lebih rendah"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg> LINK ${m.linked?'ON':'OFF'}</button>
- <div class="twins"><section>L${rail(-1,m.vol)}</section><section>R${rail(-2,m.right)}</section></div>${button(-1,'mute',m.mute)}`
+ <div class="twins"><section><b>L</b>${rail(-1,m.vol)}</section><section><b>R</b>${rail(-2,m.right)}</section></div>${button(-1,'mute',m.mute)}`
 }
 function syncPair(m){
  if(bus&&P().auxPairs[(bus-1)>>1])Object.assign(state.main[bus%2?bus+1:bus-1],{vol:m.vol,right:m.right,linked:m.linked})
@@ -716,7 +893,7 @@ function linkLRMix(){
 }
 function panText(v){return v?(v<0?'L ':'R ')+Math.abs(v):'C'}
 function show(t,html){cleanupTools();clearInterval(liveTimer);cancelAnimationFrame(frame);$('body').innerHTML='<h2>'+t+'</h2>'+html;if(!$('panel').open)$('panel').showModal()}
-function help(){show('Mulai mixing','<p>1. Klik + Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
+function help(){show('DIGITAL MIXER','<p>Developed by <a href="https://www.facebook.com/mdimas.aresuki" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">Muhammad Dimas Saputro</a><br>Inpoin Labs - Ngawi, Indonesia</p><h3>Mulai mixing</h3><p>1. Klik Input, lalu pilih file atau mikrofon. Gunakan headphone saat memakai mikrofon untuk menghindari feedback.</p><p>2. Tekan Play untuk memutar file. Naikkan fader channel dan MASTER perlahan. Meter channel menunjukkan sinyal sebelum fader.</p><p>3. Klik nama channel untuk mengubah nama, EQ dan kompresor. Geser deretan channel pada layar kecil.</p><p>Mode Stereo memantau bus terpilih. Buka Routing untuk memetakan port USB. Dalam mode USB, semua bus yang dipetakan berjalan bersamaan. Direct Out mengikuti fader CH di MAIN dan melewati master. Solo dan mute berlaku untuk semua bus.</p>')}
 function clearInput(i,retain=false){if(virtual.length)stopVirtual();
  if(!retain){forgetPick('ch'+i);links.inputs[i]=null;changed()}
  let n=channels[i];if(!n)return;if(n.port){rack.split.disconnect(n.input,n.port-1,0);n.port=0;n.pan.channelCount=2;n.pan.channelCountMode='clamped-max'}n.node?.disconnect();n.stream?.getTracks().forEach(t=>t.stop());
@@ -1240,7 +1417,7 @@ const saveKey='inpoinlabs.digital-mixer.session.1';
 const emptyLinks=()=>({inputs:Array(32).fill(null),rack:'',out:'',selectedOut:'',selectedIn:''});
 let links=emptyLinks(),pendingOutput=false,saveTimer,dirty=false,ready=false;
 function savedText(label,error=false){
- $('saveState').textContent=label;$('saveState').style.color=error?'#ffb686':'#79e6bd'
+ if(error)warn(label);$('saveState').textContent=label;$('saveState').style.color=error?'#ffb686':'#79e6bd'
 }
 function saveNow(){
  if(!ready||!dirty||restoring)return;
@@ -1858,7 +2035,9 @@ function fx(slot=0){
 const menu=[['Channel',()=>channel()],['Dynamics',()=>dynamicsUI()],['Output',()=>outputUI()],['FX',()=>fx()],['Groups',()=>groupsUI()],['Meters',()=>metersUI()],['Analyzer',()=>spectrum()],['Recorder',()=>recUI()],['Studio',()=>studio()]];
 const visibleInputs=()=>P().custom?P().layer:list(8,k=>k+start);
 function paintFader(i,v){
- const out=$('v'+i);if(!out)return;out.textContent=fmt(v);out.previousElementSibling.querySelector('input').value=v
+ const out=$('v'+i);if(!out)return;out.textContent=fmt(v);const rail=out.previousElementSibling;
+ const control=rail.querySelector('input');control.value=v;control.setAttribute('aria-valuetext',fmt(v));
+ rail.style.setProperty('--pos',taper(v)+'%')
 }
 function mirrorEQ(i){
  if(!P().pairs[i>>1])return;
@@ -2191,17 +2370,59 @@ const sidePaths=[
  'M4 20v-5m5 5V7m5 13V3m5 17V10',
  'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0'
 ];
-[...$('side').children].forEach((b,k)=>b.style.setProperty('--ico','url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="'+sidePaths[k]+'" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>')+'")'))
+sidePaths.push('M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10','M10 2h4l1 3 3 1 3-1 2 4-3 2v2l3 2-2 4-3-1-3 1-1 3h-4l-1-3-3-1-3 1-2-4 3-2v-2L1 9l2-4 3 1 3-1zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 17v-6m0-3V6');
+function settingsUI(){
+ const p=panelPro('Settings','Settings');
+ const row=elem('div',p,null,'tiles');
+ for(const [name,fn] of [['Output',()=>outputUI()],['Groups',()=>groupsUI()],['Analyzer',()=>spectrum()],['Recorder',()=>recUI()],['Routing',()=>routing()],['Studio',()=>studio()]])action(row,name,fn);
+ elem('p',p,$('rate').textContent+' • '+$('saveState').textContent)
+}
+function copyStrip(){
+ copyBuffer=structuredClone([state.ch[selected],P().inputs[selected]]);
+ warn('DSP '+title(selected)+' disalin')
+}
+function pasteStrip(){
+ if(!copyBuffer)return warn('Salin channel dulu.');
+ if(!confirm('Terapkan DSP ke '+title(selected)+'?'))return;
+ const [from,p]=structuredClone(copyBuffer),c=state.ch[selected],a=P().inputs[selected];
+ for(const key of ['trim','mode','eq','tone','comp'])c[key]=from[key];
+ for(const key of Object.keys({...dynBase(),...filterBase()}))a[key]=p[key];
+ apply(a);mirrorEQ(selected);render();warn('DSP diterapkan ke '+title(selected))
+}
+function sendUI(){
+ const root=panelPro('Sends • '+title(selected),'Sends');
+ inputSelect(root,selected,i=>{selected=i;sendUI()});
+ const g=grid(root),aux=block(g,'AUX'),fxs=block(g,'FX Rack'),a=P().inputs[selected],c=state.ch[selected];
+ for(let k=1;k<7;k++){
+  knobRow(aux,labels[k],c.vol,k,-61,6,.1,' dB',()=>{
+   const v=c.vol[k];
+   if(P().pairs[selected>>1])state.ch[selected^1].vol[k]=v;
+   if(P().auxPairs[(k-1)>>1]){const other=k%2?k+1:k-1;c.vol[other]=v;if(P().pairs[selected>>1])state.ch[selected^1].vol[other]=v}
+   sync();render()
+  });
+  choose(aux,'Tap '+k,['Pre-fader','Post-fader'],+a.post[k-1],v=>{a.post[k-1]=!!v;apply(a)})
+ }
+ P().rack.forEach((f,k)=>knobRow(fxs,f.kind,a.sends,k,0,100,1,' %',()=>apply(a)))
+}
+
+;[...$('side').children].forEach((b,k)=>b.style.setProperty('--ico','url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="'+sidePaths[+b.dataset.ico]+'" stroke="black" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none"/></svg>')+'")'))
 
 recover();selected=start;upgrade(state);ready=true;initHistory();
 $('mix').innerHTML=labels.map(l=>'<option>'+l+'</option>').join('');render();
-function moveTouch(e){
- const el=e.target;if(e.pointerType!=='touch'||!el.matches('.fader'))return;
- if(e.type==='pointerdown')el.setPointerCapture(e.pointerId);
+function moveFader(e){
+ const el=e.target;
+ if(!el.matches('.fader')||e.type==='pointerdown'&&e.button!==0)return;
+ const path=el.nextElementSibling,rect=path.getBoundingClientRect();
+ if(e.type==='pointerdown'){
+  el.focus({preventScroll:true});el.setPointerCapture(e.pointerId);
+  const cap=path.firstElementChild.getBoundingClientRect();
+  el.grab=e.clientY>=cap.top&&e.clientY<=cap.bottom?e.clientY-(cap.top+cap.height/2):0
+ }
  if(!el.hasPointerCapture(e.pointerId))return;
- e.preventDefault();const r=el.getBoundingClientRect();
- el.value=67*(r.bottom-17-e.clientY)/Math.max(1,r.height-34)-61;
+ e.preventDefault();
+ const val=untaper((e.clientY-el.grab-rect.top)/rect.height);
+ el.value=Math.abs(val)<.14?0:val;
  el.dispatchEvent(new Event('input',{bubbles:true}))
 }
-for(const type of ['pointerdown','pointermove'])document.addEventListener(type,moveTouch,{passive:false});
+for(const type of ['pointerdown','pointermove'])document.addEventListener(type,moveFader,{passive:false});
 </script></html>
