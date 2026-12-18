@@ -50,6 +50,15 @@ dialog:has(#io){width:min(840px,97vw);max-height:93dvh;padding:16px}
 #io .pairs select{margin-top:5px}
 #io small{display:block;margin-top:6px;line-height:1.5}
 @media(max-width:600px){#io .rack{grid-template-columns:1fr;gap:6px}dialog:has(#io){padding:10px}#io .top{top:-10px}#io .map{padding:5px 0}#io .map select{font-size:12px}#io .top button{font-size:12px;padding:9px 5px}}
+
+#io .discover{padding:12px 0 4px}
+#io #deviceInfo{color:#dde9f4;line-height:1.45}
+#io .rack{grid-template-columns:1fr;gap:8px}
+#io .box{padding:10px 12px}
+#io .box select{display:block;margin:7px 0;min-height:40px;background:#191e24;border-color:#49cabc;font-size:14px;font-weight:400;color:#f6f9ff}
+#io select option{background:#171a20;color:white}
+#io .box button{margin:2px 0}
+#io .box select:disabled{opacity:.7}
 </style>
 <header><strong><svg width="32" height="28" viewBox="0 0 32 28"><path d="M3 11v6m6-11v16m6-20v24m6-18v12m6-10v8" stroke="#38e5d2" stroke-width="3" stroke-linecap="round"/></svg> INPOIN <em>/</em> MIXER</strong>
 <button class="active" onclick="setBus(0)">Mixer</button><button onclick="routing()">Routing</button><button onclick="fx()">FX</button><button onclick="spectrum()">Analyzer</button><button onclick="scenes()">Scenes</button><button id="power" onclick="togglePower()">◉ Audio Off</button></header>
@@ -98,7 +107,7 @@ function init(){
    if(!busy&&fixed){silence(true);messageIO('Output sistem berubah. Terapkan ulang perangkat.')}
  });
  navigator.mediaDevices?.addEventListener('devicechange',async()=>{
-   if(busy||!fixed)return;
+   queueScan();if(busy||!fixed)return;
    try{
      let dev=await navigator.mediaDevices.enumerateDevices();
      if(capacity()!==countOut||(ctx.sinkId&&!dev.some(d=>d.deviceId===ctx.sinkId))){
@@ -278,8 +287,8 @@ async function openInput(){
   catch(e){if(!['OverconstrainedError','NotReadableError'].includes(e.name))throw e;delete audio.channelCount;s=await navigator.mediaDevices.getUserMedia({audio})}
   if(!$('io')||!$('panel').open){s.getTracks().forEach(t=>t.stop());return}
   silence(true);useRack(s);s=null;
-  await scan();refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
- }catch(e){s?.getTracks().forEach(t=>t.stop());messageIO('Gagal membuka input ('+e.name+'). Periksa izin, perangkat, dan aplikasi lain.')}
+  await scan({input:rack.id});refreshIO();messageIO('Pilih IN per channel. Periksa level sebelum membuka output.')
+ }catch(e){s?.getTracks().forEach(t=>t.stop());deviceInfo(explainDeviceError(e));messageIO('Input belum terhubung.')}
 }
 async function openOutput(){
  let id=$('outDev').value;silence(true);
@@ -297,32 +306,94 @@ async function lockIO(fn){
  let items=[...document.querySelectorAll('#io button,#io select')];items.forEach(b=>b.disabled=true);
  try{await fn()}finally{busy=false;items.forEach(b=>b.disabled=false);refreshIO()}
 }
-function deviceList(el,kind,selected){
- let prev=selected??el.value;el.replaceChildren(new Option('Default sistem',''));
- for(let d of devices.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default')){
-   el.add(new Option(d.label||'Audio '+el.length,d.deviceId))
+let scanVersion=0,refreshTimer;
+function deviceList(el,kind,preferred){
+ const prev=preferred??el.value;
+ const items=devices.filter(d=>d.kind===kind&&d.deviceId);
+ const fallback=items.find(d=>d.deviceId==='default');
+ el.replaceChildren(new Option(fallback?.label||'Default sistem',''));
+ for(const d of items){
+   if(d.deviceId==='default')continue;
+   const label=d.label||(d.deviceId==='communications'?'Communications':(kind==='audioinput'?'Input ':'Output ')+el.length);
+   el.add(new Option(label,d.deviceId))
  }
- if([...el.options].some(o=>o.value===prev))el.value=prev
+ if([...el.options].some(o=>o.value===prev))el.value=prev;
+ el.onchange=()=>el.title=el.selectedOptions[0]?.text||'';
+ el.onchange();
 }
-async function scan(){
- try{devices=await navigator.mediaDevices.enumerateDevices()}
- catch(e){messageIO('Daftar perangkat tidak tersedia. Gunakan HTTPS dan izinkan akses mikrofon.')}
- if(!$('io'))return;
- deviceList($('inDev'),'audioinput',rack?.id);
- deviceList($('outDev'),'audiooutput',ctx.sinkId||'');
- $('outDev').disabled=!ctx.setSinkId
+function explainDeviceError(e){
+ const reasons={
+  NotAllowedError:'Akses diblokir. Klik ikon pengaturan situs di kiri alamat, izinkan Mikrofon, lalu muat ulang. Periksa juga izin mikrofon Windows untuk aplikasi desktop.',
+  NotFoundError:'Input tidak ditemukan. Periksa perangkat di pengaturan Suara Windows. Untuk output saja, gunakan pemilih browser jika tersedia atau pilih output default Windows.',
+  NotReadableError:'Input sedang dipakai atau tidak bisa dibuka. Tutup aplikasi audio lain dan periksa pengaturan perangkat.',
+  SecurityError:'Izin dibatasi. Buka situs mixer langsung melalui HTTPS.'
+ };
+ return reasons[e.name]||'Deteksi gagal ('+e.name+'). Coba buka situs langsung di Chrome atau Edge.'
+}
+function deviceInfo(msg){
+ if($('deviceInfo'))$('deviceInfo').textContent=msg
+}
+async function scan(preferred={}){
+ const version=++scanVersion,md=navigator.mediaDevices;
+ if(!md?.enumerateDevices){deviceInfo('Deteksi tidak tersedia. Buka situs HTTPS langsung di Chrome atau Edge.');return false}
+ let result;
+ try{result=await md.enumerateDevices()}
+ catch(e){deviceInfo(explainDeviceError(e));return false}
+ if(version!==scanVersion||!$('io'))return false;
+ devices=result;
+ deviceList($('inDev'),'audioinput',preferred.input);
+ deviceList($('outDev'),'audiooutput',preferred.output);
+ $('outDev').disabled=!ctx.setSinkId;
+ const count=kind=>devices.filter(d=>d.kind===kind&&d.deviceId&&d.deviceId!=='default'&&d.deviceId!=='communications').length;
+ let nin=count('audioinput'),nout=count('audiooutput');
+ let info=nin+' perangkat input · '+nout+' perangkat output (di luar Default dan Communications). ';
+ if(!devices.some(d=>d.label&&d.kind.startsWith('audio')))info+='Nama belum terlihat. Klik Izinkan & deteksi, lalu pilih Izinkan untuk mikrofon.';
+ else if(!nout)info+='Output tambahan belum terlihat. Periksa pengaturan Suara Windows dan izin situs.';
+ else info+='Pilih perangkat, lalu terapkan.';
+ deviceInfo(info);updateOutputLabel();return true
+}
+async function unlockDevices(){
+ const md=navigator.mediaDevices;
+ if(!md?.getUserMedia){deviceInfo('Buka situs HTTPS langsung di Chrome atau Edge.');return}
+ deviceInfo('Menunggu izin mikrofon dari browser…');
+ let probe;
+ try{
+   if(!rack&&!channels.some(n=>n.stream?.active))probe=await md.getUserMedia({audio:true,video:false});
+   await scan()
+ }catch(e){await scan();deviceInfo(explainDeviceError(e))}
+ finally{probe?.getTracks().forEach(t=>t.stop())}
+}
+async function chooseOutput(){
+ try{
+   const d=await navigator.mediaDevices.selectAudioOutput();
+   if(!await scan({output:d.deviceId})||!$('outDev'))return;
+   let el=$('outDev');
+   if(el.value!==d.deviceId&&d.deviceId!=='default'){
+     el.add(new Option(d.label||'Output pilihan',d.deviceId));el.value=d.deviceId;el.onchange()
+   }
+   deviceInfo('Output dipilih. Klik Terapkan & reset port OUT untuk menggunakannya.')
+ }catch(e){deviceInfo('Pemilihan output dibatalkan atau diblokir. Coba Izinkan & deteksi.')}
+}
+function queueScan(){
+ clearTimeout(refreshTimer);
+ if(!$('io')||!$('panel').open)return;
+ refreshTimer=setTimeout(()=>{if(!busy&&$('io')&&$('panel').open)scan();else if(busy)queueScan()},300)
 }
 function pick(label,options,val,handler){
  let el=document.createElement('select');el.setAttribute('aria-label',label);
  for(let [key,text] of options)el.add(new Option(text,key));
  el.value=val;el.onchange=()=>handler(el.value);return el
 }
+function updateOutputLabel(){
+ const activeOut=devices.find(d=>d.kind==='audiooutput'&&d.deviceId===(ctx.sinkId||'default'))?.label||'Default sistem';
+ $('outStatus').textContent=(ctx.setSinkId?'':'Browser ini memakai output sistem. Ubah di Windows. ')+'Aktif · '+activeOut+' · '+countOut+' OUT'+(countOut<=2?' • Browser menyediakan '+countOut+' jalur.':'')
+}
 function refreshIO(){
  if(!$('io'))return;
  indicate();$('outDev').disabled=!ctx.setSinkId;
  $('inStatus').textContent=rack?rack.label+' • '+rack.size+' IN':'Belum terhubung';
  $('detach').disabled=$('matchIn').disabled=!rack;
- $('outStatus').textContent=(ctx.setSinkId?'':'Pilih output di sistem. ')+countOut+' OUT terdeteksi'+(countOut<=2?' • Browser hanya menyediakan '+countOut+' jalur.':'');
+ updateOutputLabel();
  let ports=[['off','Off'],...list(countOut,i=>[String(i+1),'OUT '+(i+1)]),...list(Math.floor(countOut/2),i=>[(2*i+1)+'+'+(2*i+2),'OUT '+(2*i+1)+'/'+(2*i+2)])];
  $('busPatch').replaceChildren();
  labels.forEach((l,k)=>{
@@ -361,15 +432,19 @@ function routing(i){
  show('Routing • USB audio',`<div id="io">
  <div class="top"><div class="row"><button id="monitorMode" onclick="changeMode(false)">Stereo</button><button id="portMode" onclick="changeMode(true)">USB I/O</button><button id="stopOut" onclick="silence(!quiet)">Mute semua</button></div>
  <p><em id="outState"></em></p><small id="notice" role="status">Gunakan headphone. Perubahan port akan mematikan output sementara.</small></div>
- <p>Sambungkan soundcard, izinkan akses mikrofon, lalu pilih perangkat. <button onclick="lockIO(scan)">Pindai ulang</button></p>
- <div class="rack"><div class="box"><em>01　INPUT</em><select aria-label="Perangkat input" id="inDev"></select>
+ <div class="discover"><button class="on" onclick="lockIO(unlockDevices)">Izinkan &amp; deteksi</button> <button onclick="lockIO(scan)">Pindai ulang</button>
+ <small>Deteksi membuka mikrofon sebentar untuk membaca nama perangkat. Audio deteksi tidak diputar atau disimpan.</small>
+ <p id="deviceInfo" role="status">Mencari perangkat audio…</p></div>
+ <div class="rack"><div class="box"><label for="inDev"><em>01　INPUT</em>　Pilih perangkat</label><select aria-label="Perangkat input" id="inDev"></select>
  <button onclick="lockIO(openInput)">Hubungkan input</button> <button id="detach" onclick="silence(true);releaseRack();refreshIO()">Lepas</button><small id="inStatus"></small></div>
- <div class="box"><em>02　OUTPUT</em><select aria-label="Perangkat output" id="outDev"></select><button onclick="lockIO(openOutput)">Terapkan & reset port OUT</button><small id="outStatus"></small></div></div>
+ <div class="box"><label for="outDev"><em>02　OUTPUT</em>　Pilih perangkat</label><select aria-label="Perangkat output" id="outDev"></select><button hidden id="chooseOutput" onclick="lockIO(chooseOutput)">Pilih via browser</button> <button onclick="lockIO(openOutput)">Terapkan & reset port OUT</button><small id="outStatus"></small></div></div>
  <h3>03　Bus → Output</h3><div class="pairs" id="busPatch"></div>
  <h3>04　Channel → Port</h3><p>Di mode USB I/O, memilih OUT menggantikan MAIN LR untuk channel itu. Direct Out mengikuti fader CH pada MAIN, tanpa master atau echo. AUX tetap independen. Port yang sama akan menjumlahkan sinyal.</p>
  <div class="row"><button id="matchIn" onclick="mapInputs()">Input 1:1</button><button onclick="mapOutputs()">Direct Out 1:1</button></div>
  <div class="map"><em>CH</em><em>INPUT</em><em>OUTPUT</em></div><div id="mapRows"></div></div>`);
- refreshIO();scan();$('panel').scrollTop=0;
+ refreshIO();
+ $('chooseOutput').hidden=!(navigator.mediaDevices?.selectAudioOutput&&ctx.setSinkId);
+ scan({input:rack?.id||'',output:ctx.sinkId||''});$('panel').scrollTop=0;
  if(Number.isInteger(i)){let r=$('map'+i);r.classList.add('flag');r.scrollIntoView({block:'center'})}
 }
 
